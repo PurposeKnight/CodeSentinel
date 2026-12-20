@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 from typing import Any
@@ -24,7 +25,8 @@ class OpenAIDocAnalyzer(DocAnalyzer):
         else:
             self._client = None
 
-    async def analyze_documentation(self, target_dir: str) -> dict[str, Any]:
+    @staticmethod
+    def _collect_files(target_dir: str):
         all_files = []
         for root, _, files in os.walk(target_dir):
             if any(
@@ -37,6 +39,11 @@ class OpenAIDocAnalyzer(DocAnalyzer):
                     rel_path = rel_path.replace("\\", "/")
                     all_files.append(rel_path)
 
+        return all_files
+
+    async def analyze_documentation(self, target_dir: str) -> dict[str, Any]:
+        all_files = await asyncio.to_thread(self._collect_files, target_dir)
+
         if self._is_mock:
             logger.info("openai_doc_analyzer_mock_mode")
             return {
@@ -44,8 +51,8 @@ class OpenAIDocAnalyzer(DocAnalyzer):
                 "findings": [
                     {
                         "file": "README.md",
-                        "explanation": "Mock doc assessment: The README is well structured but could include a developer guide.",
-                        "recommendation": "Mock recommendation: Add a section on how to run tests locally.",
+                        "explanation": "Mock: The README could include a developer guide.",
+                        "recommendation": "Mock: Add instructions for running tests locally.",
                     }
                 ],
             }
@@ -69,7 +76,7 @@ Provide your response in JSON format containing:
                 messages=[
                     {
                         "role": "system",
-                        "content": "You are a documentation quality analyzer. Always output valid JSON.",
+                        "content": ("You are a documentation quality analyzer. Output valid JSON."),
                     },
                     {"role": "user", "content": prompt},
                 ],
@@ -82,13 +89,4 @@ Provide your response in JSON format containing:
             return json.loads(content)
         except Exception as exc:
             logger.error("openai_doc_analyzer_failed", error=str(exc))
-            return {
-                "documentation_score": 100,
-                "findings": [
-                    {
-                        "file": "unknown",
-                        "explanation": f"Failed to get documentation review from LLM: {str(exc)}",
-                        "recommendation": "Review docstrings and markdown files directly.",
-                    }
-                ],
-            }
+            raise

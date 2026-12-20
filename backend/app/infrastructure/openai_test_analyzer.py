@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 from typing import Any
@@ -24,7 +25,8 @@ class OpenAITestAnalyzer(TestAnalyzer):
         else:
             self._client = None
 
-    async def analyze_tests(self, target_dir: str) -> dict[str, Any]:
+    @staticmethod
+    def _collect_files(target_dir: str):
         source_files = []
         test_files = []
         for root, _, files in os.walk(target_dir):
@@ -43,6 +45,11 @@ class OpenAITestAnalyzer(TestAnalyzer):
                         source_files.append(rel_path)
 
         files_summary = {"source_files": source_files, "test_files": test_files}
+
+        return files_summary
+
+    async def analyze_tests(self, target_dir: str) -> dict[str, Any]:
+        files_summary = await asyncio.to_thread(self._collect_files, target_dir)
 
         if self._is_mock:
             logger.info("openai_test_analyzer_mock_mode")
@@ -66,7 +73,7 @@ Analyze the following project structure:
 Source Files: {json.dumps(files_summary["source_files"])}
 Test Files: {json.dumps(files_summary["test_files"])}
 
-Identify missing test coverage, recommend additional test cases, and suggest how to improve unit/integration test coverage.
+Identify missing test coverage and recommend additional unit and integration test cases.
 Provide your response in JSON format containing:
 1. "findings": A list of findings, where each finding is a JSON object with:
    - "file": The source file with missing coverage.
@@ -92,12 +99,4 @@ Provide your response in JSON format containing:
             return json.loads(content)
         except Exception as exc:
             logger.error("openai_test_analyzer_failed", error=str(exc))
-            return {
-                "findings": [
-                    {
-                        "file": "unknown",
-                        "test_status": "none",
-                        "recommendations": [f"Failed to get test analysis from LLM: {str(exc)}"],
-                    }
-                ],
-            }
+            raise

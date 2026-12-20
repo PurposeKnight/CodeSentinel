@@ -48,6 +48,22 @@ async def test_deployment_health_check() -> None:
 
 
 @pytest.mark.asyncio
+async def test_deployment_health_check_fails_when_api_is_down() -> None:
+    with patch("httpx.AsyncClient.get", side_effect=OSError("unreachable")):
+        healthy, _ = await DeploymentAgentService().verify_health()
+    assert healthy is False
+
+
+@pytest.mark.asyncio
+async def test_deployment_accepts_actual_readiness_status() -> None:
+    response = MagicMock(status_code=200)
+    response.json.return_value = {"status": "ok"}
+    with patch("httpx.AsyncClient.get", return_value=response):
+        healthy, _ = await DeploymentAgentService().verify_health()
+    assert healthy is True
+
+
+@pytest.mark.asyncio
 async def test_deployment_worker_message_processing() -> None:
     settings = Settings()
     mock_repo = AsyncMock()

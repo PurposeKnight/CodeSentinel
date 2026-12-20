@@ -1,4 +1,14 @@
-from pydantic import BaseModel, ConfigDict
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+AgentName = Literal[
+    "security-agent",
+    "code-review-agent",
+    "testing-agent",
+    "documentation-agent",
+    "deployment-agent",
+]
 
 
 class RepositoryResponse(BaseModel):
@@ -13,7 +23,7 @@ class RepositoryResponse(BaseModel):
 
 
 class LinkRepositoryRequest(BaseModel):
-    repository: str
+    repository: str = Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 
 class RepositorySettingsResponse(BaseModel):
@@ -36,12 +46,19 @@ class RepositorySettingsResponse(BaseModel):
 class RepositorySettingsUpdate(BaseModel):
     slack_webhook_url: str | None = None
     alert_email: str | None = None
-    min_security_score: int = 70
-    min_overall_score: int = 60
-    enabled_agents: list[str] = [
+    min_security_score: int = Field(default=70, ge=0, le=100)
+    min_overall_score: int = Field(default=60, ge=0, le=100)
+    enabled_agents: list[AgentName] = [
         "security-agent",
         "code-review-agent",
         "testing-agent",
         "documentation-agent",
         "deployment-agent",
     ]
+
+    @field_validator("enabled_agents")
+    @classmethod
+    def require_analysis_agent(cls, agents: list[AgentName]) -> list[AgentName]:
+        if not any(agent != "deployment-agent" for agent in agents):
+            raise ValueError("At least one analysis agent must be enabled.")
+        return list(dict.fromkeys(agents))

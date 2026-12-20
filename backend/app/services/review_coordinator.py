@@ -83,12 +83,24 @@ class ReviewCoordinator:
                 passed = True
                 reason = "All deployment gates passed successfully."
 
-                if security_score is not None and security_score < min_security:
+                if any(t.status == "failed" for t in analysis_tasks):
                     passed = False
-                    reason = f"Deployment gated: security score ({security_score}) is below the threshold of {min_security}."
+                    reason = "Deployment gated: one or more analysis tasks failed."
+                elif security_score is not None and security_score < min_security:
+                    passed = False
+                    reason = (
+                        f"Deployment gated: security score ({security_score}) "
+                        f"is below the threshold of {min_security}."
+                    )
                 elif overall_score is not None and overall_score < min_overall:
                     passed = False
-                    reason = f"Deployment gated: overall quality score ({overall_score}) is below the threshold of {min_overall}."
+                    reason = (
+                        f"Deployment gated: overall quality score ({overall_score}) "
+                        f"is below the threshold of {min_overall}."
+                    )
+                elif self._event_publisher is None:
+                    passed = False
+                    reason = "Deployment gated: the task publisher is unavailable."
 
                 task_id = str(uuid.uuid4())
                 if not passed:
@@ -155,9 +167,15 @@ class ReviewCoordinator:
 
         # If deployment task failed, the review fails
         if deployment_enabled:
-            deployment_success = deployment_task and deployment_task.status == "completed"
+            deployment_success = (
+                deployment_task
+                and deployment_task.status == "completed"
+                and all(t.status == "completed" for t in analysis_tasks)
+            )
         else:
-            deployment_success = any(t.status == "completed" for t in analysis_tasks)
+            deployment_success = bool(analysis_tasks) and all(
+                t.status == "completed" for t in analysis_tasks
+            )
 
         new_status = "completed" if deployment_success else "failed"
 

@@ -192,7 +192,7 @@ async def test_pip_audit_scanner_parses_findings() -> None:
                     {
                         "id": "PYSEC-2023-56",
                         "description": "CVE-2023-32681 bypass vulnerability",
-                        "fix_version": "2.31.0",
+                        "fix_versions": ["2.31.0"],
                     }
                 ],
             }
@@ -202,7 +202,10 @@ async def test_pip_audit_scanner_parses_findings() -> None:
     mock_proc.returncode = 0
 
     with patch("asyncio.create_subprocess_exec", return_value=mock_proc):
-        with patch("pathlib.Path.exists", return_value=True):  # Pretend dependency file exists
+        with (
+            patch("pathlib.Path.exists", return_value=True),
+            patch("pathlib.Path.is_file", return_value=True),
+        ):
             scanner = PipAuditScanner()
             findings = await scanner.scan("/tmp/dir")
 

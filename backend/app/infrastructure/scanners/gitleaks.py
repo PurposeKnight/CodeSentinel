@@ -20,6 +20,8 @@ class GitleaksScanner(Scanner):
             proc = await asyncio.create_subprocess_exec(
                 "gitleaks",
                 "detect",
+                "--report-format=json",
+                "--redact",
                 "--source=.",
                 f"--report-path={report_file.name}",
                 "--no-git",
@@ -30,13 +32,20 @@ class GitleaksScanner(Scanner):
             await proc.communicate()
         except FileNotFoundError:
             logger.warning("gitleaks_binary_not_found")
-            return []
+            raise
+
+        if proc.returncode not in (0, 1):
+            raise RuntimeError(f"Scanner failed with exit code {proc.returncode}")
 
         findings = []
+        if not report_file.exists():
+            raise RuntimeError("Scanner did not produce a report")
         if report_file.exists():
             try:
                 with report_file.open("r", encoding="utf-8") as f:
                     content = f.read().strip()
+                    if not content:
+                        raise RuntimeError("Scanner returned an empty report")
                     if content:
                         data = json.loads(content)
                         for item in data:
@@ -57,6 +66,7 @@ class GitleaksScanner(Scanner):
                 report_file.unlink(missing_ok=True)
             except Exception as exc:
                 logger.warning("gitleaks_parse_failed", error=str(exc))
+                raise
 
         logger.info("gitleaks_scan_completed", findings_count=len(findings))
         return findings

@@ -33,8 +33,8 @@ class OpenAICodeReviewer(CodeReviewer):
                     {
                         "file": "main.py",
                         "line": 10,
-                        "explanation": "Mock explanation: This is a placeholder finding for architecture/performance.",
-                        "recommendation": "Mock recommendation: Refactor complex code blocks and optimize imports.",
+                        "explanation": ("Mock finding for architecture and performance."),
+                        "recommendation": "Mock: Refactor complex code and optimize imports.",
                     }
                 ],
             }
@@ -73,15 +73,4 @@ Provide your response in JSON format containing:
             return json.loads(content)
         except Exception as exc:
             logger.error("openai_code_reviewer_failed", error=str(exc))
-            return {
-                "architecture_score": 100,
-                "performance_score": 100,
-                "findings": [
-                    {
-                        "file": "unknown",
-                        "line": None,
-                        "explanation": f"Failed to get code review from LLM: {str(exc)}",
-                        "recommendation": "Review the code changes directly.",
-                    }
-                ],
-            }
+            raise

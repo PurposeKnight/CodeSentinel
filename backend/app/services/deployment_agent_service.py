@@ -42,7 +42,7 @@ class DeploymentAgentService:
     async def verify_health(self) -> tuple[bool, str]:
         logger.info("deployment_verifying_health")
         # Try to ping the API readiness endpoint as a liveness probe
-        endpoints = [f"{self._api_url}/health/ready", "http://localhost:8000/health/ready"]
+        endpoints = [f"{self._api_url.rstrip('/')}/health/ready"]
 
         async with httpx.AsyncClient() as client:
             for url in endpoints:
@@ -51,15 +51,16 @@ class DeploymentAgentService:
                     response = await client.get(url, timeout=2.0)
                     if response.status_code == 200:
                         data = response.json()
-                        if data.get("status") == "ready" or data.get("status") == "healthy":
+                        if data.get("status") in {"ok", "ready", "healthy"}:
                             return True, f"Liveness probe succeeded: {url} returned healthy status."
                 except Exception as exc:
                     logger.warning("deployment_health_check_failed", url=url, error=str(exc))
 
-        # Fallback to simulated success for fallback / mock tests
-        logger.info("deployment_health_check_fallback_simulation")
-        return True, "Liveness probe succeeded (simulated fallback)."
+        return False, "Liveness probe failed: the configured API did not return a healthy status."
 
     async def rollback(self, repository: str, pr_number: int) -> str:
         logger.info("deployment_rolling_back", repository=repository, pr_number=pr_number)
-        return f"Rollback successfully completed for {repository} PR #{pr_number}. Previous stable version restored."
+        return (
+            f"Simulated rollback for {repository} PR #{pr_number}. "
+            "No external deployment was changed."
+        )

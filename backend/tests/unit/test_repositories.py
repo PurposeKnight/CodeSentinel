@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -40,7 +41,7 @@ def test_list_repositories_mock_flow(
     mock_session = UserSession(
         session_token=session_token,
         user_id="user-123",
-        expires_at=None,
+        expires_at=datetime.now(UTC) + timedelta(days=1),
     )
     mock_repository.get_session.return_value = mock_session
     mock_repository.get_user.return_value = mock_user
@@ -79,7 +80,7 @@ def test_link_repository_mock_flow(
     mock_session = UserSession(
         session_token=session_token,
         user_id="user-123",
-        expires_at=None,
+        expires_at=datetime.now(UTC) + timedelta(days=1),
     )
     mock_repository.get_session.return_value = mock_session
     mock_repository.get_user.return_value = mock_user
@@ -111,7 +112,7 @@ def test_unlink_repository_mock_flow(
     mock_session = UserSession(
         session_token=session_token,
         user_id="user-123",
-        expires_at=None,
+        expires_at=datetime.now(UTC) + timedelta(days=1),
     )
     mock_repository.get_session.return_value = mock_session
     mock_repository.get_user.return_value = mock_user
@@ -141,3 +142,16 @@ async def test_slack_notifier_mock_mode() -> None:
         findings_count=0,
         review_id="review-abc",
     )
+
+
+def test_repository_rejects_expired_session(client, mock_repository) -> None:
+    mock_repository.get_session.return_value = UserSession(
+        session_token="expired",
+        user_id="user-123",
+        expires_at=datetime.now(UTC) - timedelta(days=1),
+    )
+    client.cookies.set("session_token", "expired")
+    response = client.get("/api/v1/repositories")
+    assert response.status_code == 401
+    mock_repository.delete_session.assert_awaited_once_with("expired")
+    mock_repository.get_user.assert_not_awaited()

@@ -23,9 +23,16 @@ class PipAuditScanner(Scanner):
             logger.info("pip_audit_skip_no_dependency_files")
             return []
 
+        if not (path / "requirements.txt").is_file():
+            raise RuntimeError(
+                "Dependency audit requires a requirements.txt export for this project"
+            )
+
         try:
             proc = await asyncio.create_subprocess_exec(
                 "pip-audit",
+                "-r",
+                "requirements.txt",
                 "--format",
                 "json",
                 cwd=target_dir,
@@ -35,13 +42,16 @@ class PipAuditScanner(Scanner):
             stdout, _ = await proc.communicate()
         except FileNotFoundError:
             logger.warning("pip_audit_binary_not_found")
-            return []
+            raise
+
+        if proc.returncode not in (0, 1):
+            raise RuntimeError(f"Scanner failed with exit code {proc.returncode}")
 
         findings = []
         try:
             output_str = stdout.decode("utf-8").strip()
             if not output_str:
-                return findings
+                raise RuntimeError("Scanner returned an empty report")
 
             data = json.loads(output_str)
             dependencies = data.get("dependencies", [])
@@ -58,13 +68,14 @@ class PipAuditScanner(Scanner):
                             "description": (
                                 f"Dependency {dep.get('name')} ({dep.get('version')}) "
                                 f"has vulnerability: {vuln.get('description', '')}. "
-                                f"Fix: {vuln.get('fix_version', 'N/A')}"
+                                f"Fix: {', '.join(vuln.get('fix_versions', [])) or 'N/A'}"
                             ),
                             "code_snippet": None,
                         }
                     )
         except Exception as exc:
             logger.warning("pip_audit_parse_failed", error=str(exc))
+            raise
 
         logger.info("pip_audit_scan_completed", findings_count=len(findings))
         return findings

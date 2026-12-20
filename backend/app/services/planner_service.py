@@ -13,6 +13,9 @@ class PlannerService:
 
         if not event.repository_full_name:
             return None
+        number = self._pull_request_number(event)
+        if number is None or number <= 0:
+            return None
 
         all_tasks = (
             PlannedAgentTask(
@@ -38,10 +41,13 @@ class PlannerService:
         else:
             tasks = all_tasks
 
+        if not tasks:
+            return None
+
         return PullRequestReviewPlan(
             delivery_id=event.delivery_id,
             repository_full_name=event.repository_full_name,
-            pull_request_number=self._pull_request_number(event),
+            pull_request_number=number,
             action=event.action,
             tasks=tasks,
         )
@@ -53,4 +59,4 @@ class PlannerService:
             return None
 
         number = pull_request.get("number")
-        return number if isinstance(number, int) else None
+        return number if isinstance(number, int) and not isinstance(number, bool) else None

@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     app_debug: bool = False
     app_version: str = "0.1.0"
     api_v1_prefix: str = "/api/v1"
+    frontend_url: str = "http://localhost:3000"
+    session_cookie_secure: bool = False
 
     log_level: str = "INFO"
 

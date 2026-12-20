@@ -1,4 +1,6 @@
+from datetime import UTC, datetime
 from typing import Annotated, Any
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from fastapi import APIRouter, Cookie, Depends, HTTPException, status
@@ -31,6 +33,12 @@ async def get_current_user_from_session(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired session.",
         )
+    expires_at = session.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    if datetime.now(UTC) >= expires_at:
+        await repository.delete_session(session_token)
+        raise HTTPException(status_code=401, detail="User session expired.")
     user = await repository.get_user(session.user_id)
     if not user:
         raise HTTPException(
@@ -93,7 +101,7 @@ async def list_repositories(
                 name="fastapi",
                 full_name="fastapi/fastapi",
                 html_url="https://github.com/fastapi/fastapi",
-                description="FastAPI framework, high performance, easy to learn, fast to code, ready for production",
+                description="FastAPI framework, high performance, easy to learn, fast to code.",
                 is_linked="fastapi/fastapi" in linked_repos,
             ),
         ]
@@ -135,7 +143,7 @@ async def list_repositories(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"GitHub repository fetch error: {str(e)}",
-        )
+        ) from e
 
 
 @router.post(
@@ -167,10 +175,15 @@ async def link_repository(
     # Real GitHub API Webhook Registration
     webhook_secret = settings.github_webhook_secret.get_secret_value()
     # Replace public_url placeholder or redirect
-    public_url = (
-        f"http://{settings.github_redirect_uri.split('/')[2]}/api/v1/webhooks/github"
-        if settings.github_redirect_uri
-        else "http://localhost:8000/api/v1/webhooks/github"
+    callback_url = urlsplit(settings.github_redirect_uri or "http://localhost:8000")
+    public_url = urlunsplit(
+        (
+            callback_url.scheme,
+            callback_url.netloc,
+            f"{settings.api_v1_prefix}/webhooks/github",
+            "",
+            "",
+        )
     )
 
     try:
@@ -217,7 +230,7 @@ async def link_repository(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error registering GitHub webhook: {str(e)}",
-        )
+        ) from e
 
 
 @router.post(

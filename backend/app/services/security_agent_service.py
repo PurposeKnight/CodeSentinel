@@ -53,11 +53,15 @@ class SecurityAgentService:
             scan_results = await asyncio.gather(*tasks, return_exceptions=True)
 
             findings: list[dict[str, Any]] = []
+            failures = []
             for result in scan_results:
                 if isinstance(result, Exception):
                     logger.error("scanner_run_failed", error=str(result))
+                    failures.append(str(result))
                 else:
                     findings.extend(result)
+            if failures:
+                raise RuntimeError(f"Security analysis incomplete: {'; '.join(failures)}")
 
             # 3. Enrich findings concurrently via LLM Explainer
             logger.info("security_analysis_enriching_findings", raw_count=len(findings))

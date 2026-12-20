@@ -2,6 +2,7 @@ import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
+from urllib.parse import urlencode
 
 import httpx
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
@@ -16,19 +17,38 @@ from app.schemas.auth import UserResponse
 router = APIRouter()
 
 
+def _mock_login_enabled(settings: Settings) -> bool:
+    return settings.app_env in {"local", "development", "test"} and (
+        not settings.github_client_id or settings.github_client_id == "mock-client-id"
+    )
+
+
 @router.get("/auth/login")
 async def login(settings: Annotated[Settings, Depends(get_settings)]):
-    if not settings.github_client_id or settings.github_client_id == "mock-client-id":
+    if _mock_login_enabled(settings):
         # In mock/development mode, redirect directly to callback with mock code
         return RedirectResponse(url="/api/v1/auth/callback?code=mock-code")
 
-    url = (
-        f"https://github.com/login/oauth/authorize"
-        f"?client_id={settings.github_client_id}"
-        f"&redirect_uri={settings.github_redirect_uri}"
-        f"&scope=repo,user"
+    if not settings.github_client_id or settings.github_client_id == "mock-client-id":
+        raise HTTPException(status_code=503, detail="GitHub OAuth is not configured.")
+    state = secrets.token_urlsafe(32)
+    params = {
+        "client_id": settings.github_client_id,
+        "scope": "repo,user",
+        "state": state,
+    }
+    if settings.github_redirect_uri:
+        params["redirect_uri"] = settings.github_redirect_uri
+    response = RedirectResponse(url=f"https://github.com/login/oauth/authorize?{urlencode(params)}")
+    response.set_cookie(
+        "oauth_state",
+        state,
+        httponly=True,
+        samesite="lax",
+        secure=settings.session_cookie_secure,
+        max_age=600,
     )
-    return RedirectResponse(url=url)
+    return response
 
 
 @router.get("/auth/callback")
@@ -36,12 +56,10 @@ async def callback(
     code: str,
     settings: Annotated[Settings, Depends(get_settings)],
     repository: Annotated[ReviewRepository, Depends(get_review_repository)],
+    state: str | None = None,
+    oauth_state: str | None = Cookie(default=None),
 ):
-    if (
-        not settings.github_client_id
-        or settings.github_client_id == "mock-client-id"
-        or code == "mock-code"
-    ):
+    if _mock_login_enabled(settings):
         # Mock/development flow
         github_id = 999999
         username = "mock-user"
@@ -49,6 +67,12 @@ async def callback(
         avatar_url = "https://avatars.githubusercontent.com/u/999999"
         access_token = "mock-access-token"
     else:
+        if not settings.github_client_id or settings.github_client_id == "mock-client-id":
+            raise HTTPException(status_code=503, detail="GitHub OAuth is not configured.")
+        if not state or not oauth_state or not secrets.compare_digest(state, oauth_state):
+            raise HTTPException(status_code=400, detail="Invalid OAuth state.")
+        if code == "mock-code":
+            raise HTTPException(status_code=400, detail="Invalid authorization code.")
         # Production flow: Exchange OAuth code for token
         async with httpx.AsyncClient() as client:
             token_res = await client.post(
@@ -131,13 +155,14 @@ async def callback(
     await repository.save_session(session)
 
     # Redirect to Next.js dashboard and set session cookie
-    response = RedirectResponse(url="http://localhost:3000/")
+    response = RedirectResponse(url=f"{settings.frontend_url.rstrip('/')}/")
+    response.delete_cookie("oauth_state")
     response.set_cookie(
         key="session_token",
         value=session_token,
         httponly=True,
         samesite="lax",
-        secure=False,
+        secure=settings.session_cookie_secure,
         max_age=7 * 24 * 60 * 60,
     )
     return response

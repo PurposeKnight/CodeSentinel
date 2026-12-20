@@ -80,7 +80,7 @@ async def test_testing_worker_message_processing() -> None:
 
     # Verify task updates
     assert mock_repo.save_task.call_count == 2
-    # Verify save_review is called to update overall score (since security=80, architecture=90 -> average=85)
+    # Recompute the overall score from security and architecture scores.
     assert mock_repo.save_review.call_count == 1
     saved_review = mock_repo.save_review.call_args[0][0]
     assert saved_review.score == 85

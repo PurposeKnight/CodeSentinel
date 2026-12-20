@@ -272,7 +272,8 @@ class PostgresReviewRepository(ReviewRepository):
 
     async def get_repository_settings(self, repository: str) -> dict[str, Any] | None:
         sql = """
-            SELECT repository, slack_webhook_url, alert_email, min_security_score, min_overall_score, enabled_agents
+            SELECT repository, slack_webhook_url, alert_email, min_security_score,
+                   min_overall_score, enabled_agents
             FROM repository_settings
             WHERE repository = $1
         """
@@ -298,7 +299,10 @@ class PostgresReviewRepository(ReviewRepository):
 
     async def save_repository_settings(self, repository: str, settings: dict[str, Any]) -> None:
         sql = """
-            INSERT INTO repository_settings (repository, slack_webhook_url, alert_email, min_security_score, min_overall_score, enabled_agents, updated_at)
+            INSERT INTO repository_settings (
+                repository, slack_webhook_url, alert_email, min_security_score,
+                min_overall_score, enabled_agents, updated_at
+            )
             VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
             ON CONFLICT (repository) DO UPDATE
             SET slack_webhook_url = EXCLUDED.slack_webhook_url,

@@ -6,6 +6,7 @@ from fastapi import status
 from fastapi.testclient import TestClient
 
 from app.api.dependencies.services import get_review_repository
+from app.core.config import Settings
 from app.domain.models import User, UserSession
 from app.main import create_app
 
@@ -113,3 +114,27 @@ def test_auth_logout(client: TestClient, mock_repository: AsyncMock) -> None:
     assert "session_token=" in set_cookie
     assert "max-age=0" in set_cookie.lower() or "expires=" in set_cookie.lower()
     mock_repository.delete_session.assert_called_once_with(session_token)
+
+
+def test_production_rejects_mock_code(mock_repository: AsyncMock) -> None:
+    app = create_app(Settings(app_env="production", github_client_id="real-client"))
+    app.dependency_overrides[get_review_repository] = lambda: mock_repository
+    client = TestClient(app)
+    response = client.get("/api/v1/auth/callback?code=mock-code", follow_redirects=False)
+    assert response.status_code == 400
+    mock_repository.save_session.assert_not_awaited()
+
+
+def test_oauth_login_sets_state_cookie() -> None:
+    from urllib.parse import parse_qs, urlsplit
+
+    client = TestClient(create_app(Settings(github_client_id="real-client")))
+    response = client.get("/api/v1/auth/login", follow_redirects=False)
+    query = parse_qs(urlsplit(response.headers["location"]).query)
+    assert query["state"] == [response.cookies["oauth_state"]]
+    assert "HttpOnly" in response.headers["set-cookie"]
+
+
+def test_production_requires_oauth_configuration() -> None:
+    client = TestClient(create_app(Settings(app_env="production", github_client_id=None)))
+    assert client.get("/api/v1/auth/login", follow_redirects=False).status_code == 503

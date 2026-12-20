@@ -23,11 +23,14 @@ class BanditScanner(Scanner):
         )
         stdout, _ = await proc.communicate()
 
+        if proc.returncode not in (0, 1):
+            raise RuntimeError(f"Scanner failed with exit code {proc.returncode}")
+
         findings = []
         try:
             output_str = stdout.decode("utf-8").strip()
             if not output_str:
-                return findings
+                raise RuntimeError("Scanner returned an empty report")
 
             data = json.loads(output_str)
             results = data.get("results", [])
@@ -45,6 +48,7 @@ class BanditScanner(Scanner):
                 )
         except Exception as exc:
             logger.warning("bandit_parse_failed", error=str(exc))
+            raise
 
         logger.info("bandit_scan_completed", findings_count=len(findings))
         return findings

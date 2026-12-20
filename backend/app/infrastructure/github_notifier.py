@@ -56,7 +56,10 @@ We found {len(findings)} issues or recommendations. Please review the detailed c
             recommendation = finding.get("recommendation", "")
             code_fix = finding.get("code_fix")
 
-            comment_body = f"**[{finding.get('scanner', 'Review Agent').upper()}]**\n\n{explanation}\n\n*Recommendation:* {recommendation}"
+            comment_body = (
+                f"**[{finding.get('scanner', 'Review Agent').upper()}]**\n\n"
+                f"{explanation}\n\n*Recommendation:* {recommendation}"
+            )
             if code_fix:
                 comment_body += f"\n\n```python\n{code_fix}\n```"
 

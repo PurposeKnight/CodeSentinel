@@ -20,6 +20,8 @@ class TrivyScanner(Scanner):
             proc = await asyncio.create_subprocess_exec(
                 "trivy",
                 "fs",
+                "--scanners",
+                "vuln,misconfig",
                 "--format",
                 "json",
                 "--output",
@@ -32,13 +34,20 @@ class TrivyScanner(Scanner):
             await proc.communicate()
         except FileNotFoundError:
             logger.warning("trivy_binary_not_found")
-            return []
+            raise
+
+        if proc.returncode not in (0, 1):
+            raise RuntimeError(f"Scanner failed with exit code {proc.returncode}")
 
         findings = []
+        if not report_file.exists():
+            raise RuntimeError("Scanner did not produce a report")
         if report_file.exists():
             try:
                 with report_file.open("r", encoding="utf-8") as f:
                     content = f.read().strip()
+                    if not content:
+                        raise RuntimeError("Scanner returned an empty report")
                     if content:
                         data = json.loads(content)
                         results = data.get("Results", [])
@@ -83,6 +92,7 @@ class TrivyScanner(Scanner):
                 report_file.unlink(missing_ok=True)
             except Exception as exc:
                 logger.warning("trivy_parse_failed", error=str(exc))
+                raise
 
         logger.info("trivy_scan_completed", findings_count=len(findings))
         return findings

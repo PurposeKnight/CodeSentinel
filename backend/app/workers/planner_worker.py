@@ -122,6 +122,7 @@ class PlannerWorker:
             )
             await self._repository.save_review(review)
 
+            tasks = []
             for task_plan in plan.tasks:
                 task_id = str(uuid.uuid4())
                 task = AgentTask(
@@ -132,17 +133,20 @@ class PlannerWorker:
                     reason=task_plan.reason,
                 )
                 await self._repository.save_task(task)
+                tasks.append(task)
 
+            # Persist the complete plan before a consumer can finish the first task.
+            for task in tasks:
                 logger.info(
                     "planner_worker_publishing_task",
-                    task_id=task_id,
+                    task_id=task.id,
                     review_id=review_id,
-                    agent=task_plan.agent,
+                    agent=task.agent,
                 )
                 await self._event_publisher.publish_agent_task(
                     review_id=review_id,
-                    task_id=task_id,
-                    agent=task_plan.agent,
+                    task_id=task.id,
+                    agent=task.agent,
                     repository=plan.repository_full_name,
                     pull_request_number=plan.pull_request_number or 0,
                 )
