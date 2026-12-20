@@ -9,7 +9,9 @@ from app.api.routes.repositories import unlink_repository
 from app.core.config import Settings
 from app.domain.models import User
 from app.infrastructure.git_service import GitService
+from app.infrastructure.github_notifier import GitHubNotificationPublisher
 from app.infrastructure.scanners.base import communicate_with_timeout
+from app.infrastructure.slack_notifier import SlackNotificationPublisher
 from app.infrastructure.source_context import collect_source_context
 from app.schemas.analysis import CodeAnalysisReport
 from app.schemas.repositories import LinkRepositoryRequest, RepositorySettingsUpdate
@@ -114,3 +116,46 @@ async def test_disconnect_removes_only_codesentinel_webhook():
     assert client.delete.call_count == 1
     assert client.delete.call_args.args[0].endswith("/hooks/1")
     redis.srem.assert_called_once_with("codesentinel:linked_repos", "org/repo")
+
+
+@pytest.mark.asyncio
+async def test_github_review_falls_back_when_finding_is_outside_pr_diff():
+    client = AsyncMock()
+    client.post.side_effect = [MagicMock(status_code=422), MagicMock(status_code=200)]
+    context = AsyncMock()
+    context.__aenter__.return_value = client
+    with patch("httpx.AsyncClient", return_value=context):
+        await GitHubNotificationPublisher(Settings(github_token="real-token")).publish_pr_review(
+            "org/repo",
+            1,
+            {"score": 80},
+            [
+                {
+                    "file": "app.py",
+                    "line": 20,
+                    "explanation": "Check this",
+                    "recommendation": "Fix it",
+                }
+            ],
+        )
+    assert client.post.call_count == 2
+    payload = client.post.call_args.kwargs["json"]
+    assert "comments" not in payload
+    assert "Check this" in payload["body"]
+
+
+@pytest.mark.asyncio
+async def test_slack_report_uses_configured_dashboard_url():
+    client = AsyncMock()
+    client.post.return_value = MagicMock(status_code=200)
+    context = AsyncMock()
+    context.__aenter__.return_value = client
+    with patch("httpx.AsyncClient", return_value=context):
+        await SlackNotificationPublisher(
+            Settings(
+                frontend_url="https://dashboard.test",
+                slack_webhook_url="https://hooks.slack.com/services/x",
+            )
+        ).publish_review_alert("org/repo", 1, 80, "completed", 2, "r1")
+    blocks = client.post.call_args.kwargs["json"]["blocks"]
+    assert blocks[-1]["elements"][0]["url"] == "https://dashboard.test/reviews/r1"

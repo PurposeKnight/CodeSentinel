@@ -45,11 +45,22 @@ We found {len(findings)} issues or recommendations. Please review the detailed c
 
         # Map findings into GitHub review comments
         comments = []
+        finding_details = []
         for finding in findings:
             file_path = finding.get("file", finding.get("file_path", "unknown"))
             line = finding.get("line") or finding.get("line_number")
+            finding_details.append(
+                f"- **{file_path}**: {finding.get('explanation') or finding.get('description', '')}"
+                f"\n  {finding.get('recommendation') or finding.get('recommendations', '')}"
+            )
             # If line is missing, we don't attach line comments (they are added to the summary body)
             if not file_path or file_path == "unknown" or line is None:
+                continue
+            try:
+                line = int(line)
+            except (TypeError, ValueError):
+                continue
+            if line <= 0:
                 continue
 
             explanation = finding.get("explanation", finding.get("description", ""))
@@ -65,11 +76,14 @@ We found {len(findings)} issues or recommendations. Please review the detailed c
 
             comments.append(
                 {
-                    "path": file_path,
+                    "path": file_path.removeprefix("./"),
                     "line": int(line),
                     "body": comment_body,
                 }
             )
+
+        if finding_details:
+            summary_body += "\n### Findings\n\n" + "\n".join(finding_details[:100])[:50_000]
 
         if self._is_mock:
             logger.info(
@@ -101,6 +115,14 @@ We found {len(findings)} issues or recommendations. Please review the detailed c
         )
         async with httpx.AsyncClient() as client:
             response = await client.post(url, headers=headers, json=payload, timeout=30.0)
+            if response.status_code == 422 and comments:
+                # Scanner coordinates can fall outside the changed lines in the PR.
+                response = await client.post(
+                    url,
+                    headers=headers,
+                    json={"body": summary_body, "event": "COMMENT"},
+                    timeout=30.0,
+                )
             if response.status_code >= 400:
                 logger.error(
                     "github_notification_publisher_failed",

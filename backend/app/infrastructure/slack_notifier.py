@@ -67,7 +67,7 @@ class SlackNotificationPublisher(SlackPublisher):
                         {
                             "type": "button",
                             "text": {"type": "plain_text", "text": "View Dashboard Report"},
-                            "url": f"http://localhost:3000/reviews/{review_id}",
+                            "url": f"{self._settings.frontend_url.rstrip('/')}/reviews/{review_id}",
                             "style": "primary",
                         }
                     ],
