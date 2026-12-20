@@ -18,6 +18,13 @@ services:
         condition: service_healthy
     volumes:
       - ./backend/app:/app/app:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
 
   planner-worker:
     build:
@@ -27,10 +34,15 @@ services:
     env_file:
       - .env
     depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
     volumes:
       - ./backend/app:/app/app:ro
+    restart: unless-stopped
 
   security-worker:
     build:
@@ -44,10 +56,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
     volumes:
       - ./backend/app:/app/app:ro
+    restart: unless-stopped
 
   code-review-worker:
     build:
@@ -61,10 +76,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
     volumes:
       - ./backend/app:/app/app:ro
+    restart: unless-stopped
 
   testing-worker:
     build:
@@ -78,10 +96,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
     volumes:
       - ./backend/app:/app/app:ro
+    restart: unless-stopped
 
   documentation-worker:
     build:
@@ -95,10 +116,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
     volumes:
       - ./backend/app:/app/app:ro
+    restart: unless-stopped
 
   deployment-worker:
     build:
@@ -110,10 +134,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
     volumes:
       - ./backend/app:/app/app:ro
+    restart: unless-stopped
 
   frontend:
     build:
@@ -123,9 +150,10 @@ services:
       - "3000:3000"
     environment:
       - API_URL=http://api:8000
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    restart: unless-stopped
 
   postgres:
     image: postgres:16-alpine
@@ -134,7 +162,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-codesentinel}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-codesentinel}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -147,7 +175,7 @@ services:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -163,8 +191,8 @@ services:
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-codesentinel}
       RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
