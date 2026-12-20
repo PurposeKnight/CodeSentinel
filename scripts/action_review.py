@@ -102,7 +102,15 @@ def security_analysis(target):
     findings, coverage, errors = [], [], []
     with tempfile.TemporaryDirectory(prefix="sentinel-reports-") as output:
         commands = {
-            "bandit": ["bandit", "-r", str(target), "-f", "json"],
+            "bandit": [
+                "bandit",
+                "-r",
+                str(target),
+                "-f",
+                "json",
+                "-o",
+                f"{output}/bandit.json",
+            ],
             "semgrep": ["semgrep", "scan", "--config=auto", "--json", str(target)],
             "gitleaks": [
                 "gitleaks",
@@ -128,7 +136,9 @@ def security_analysis(target):
         for name, command in commands.items():
             try:
                 report_file = (
-                    f"{output}/{name}.json" if name in {"gitleaks", "trivy"} else None
+                    f"{output}/{name}.json"
+                    if name in {"bandit", "gitleaks", "trivy"}
+                    else None
                 )
                 data = run_json(
                     command,

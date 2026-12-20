@@ -50,6 +50,20 @@ def test_scanner_subprocesses_do_not_inherit_credentials(monkeypatch):
     )
 
 
+def test_bandit_uses_a_json_report_file_instead_of_console_output(tmp_path):
+    def scanner(command, **kwargs):
+        if command[0] == "bandit":
+            assert "-o" in command
+            assert kwargs["report_file"] == command[command.index("-o") + 1]
+            return {"results": []}
+        return [] if command[0] == "gitleaks" else {}
+
+    with patch.dict(ENGINE["security_analysis"].__globals__, {"run_json": scanner}):
+        report, score = ENGINE["security_analysis"](tmp_path)
+    assert not report["errors"]
+    assert score == 100
+
+
 @pytest.mark.parametrize(
     "policy",
     [
