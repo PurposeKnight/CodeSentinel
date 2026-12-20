@@ -8,7 +8,7 @@ from aio_pika.abc import AbstractIncomingMessage
 
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, get_logger
-from app.domain.models import AgentTask, PullRequestReview
+from app.domain.models import AgentTask
 from app.domain.ports import ReviewRepository
 from app.infrastructure.database import close_postgres_pool, create_postgres_pool, init_db
 from app.infrastructure.git_service import GitService
@@ -130,6 +130,10 @@ class CodeReviewWorker:
                 perf_score = report.get("performance_score", 100)
 
                 # 3. Save task as completed with report details
+                await self._repository.update_review_scores(
+                    review_id, architecture_score=arch_score, performance_score=perf_score
+                )
+
                 await self._repository.save_task(
                     AgentTask(
                         id=task_id,
@@ -139,36 +143,6 @@ class CodeReviewWorker:
                         report=report,
                     )
                 )
-
-                # 4. Update the parent review with scores
-                review = await self._repository.get_review(review_id)
-                if review:
-                    temp_review = PullRequestReview(
-                        id=review.id,
-                        repository=review.repository,
-                        pull_request_number=review.pull_request_number,
-                        delivery_id=review.delivery_id,
-                        status=review.status,
-                        score=review.score,
-                        security_score=review.security_score,
-                        performance_score=perf_score,
-                        architecture_score=arch_score,
-                        documentation_score=review.documentation_score,
-                    )
-                    overall_score = temp_review.calculate_overall_score()
-                    updated_review = PullRequestReview(
-                        id=review.id,
-                        repository=review.repository,
-                        pull_request_number=review.pull_request_number,
-                        delivery_id=review.delivery_id,
-                        status=review.status,
-                        score=overall_score,
-                        security_score=review.security_score,
-                        performance_score=perf_score,
-                        architecture_score=arch_score,
-                        documentation_score=review.documentation_score,
-                    )
-                    await self._repository.save_review(updated_review)
 
                 logger.info(
                     "code_review_worker_task_completed",

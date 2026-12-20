@@ -8,7 +8,7 @@ from aio_pika.abc import AbstractIncomingMessage
 
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, get_logger
-from app.domain.models import AgentTask, PullRequestReview
+from app.domain.models import AgentTask
 from app.domain.ports import ReviewRepository
 from app.infrastructure.database import close_postgres_pool, create_postgres_pool, init_db
 from app.infrastructure.git_service import GitService
@@ -137,24 +137,6 @@ class TestingWorker:
                         report=report,
                     )
                 )
-
-                # 4. Recompute overall review score (since scores could have updated)
-                review = await self._repository.get_review(review_id)
-                if review:
-                    overall_score = review.calculate_overall_score()
-                    updated_review = PullRequestReview(
-                        id=review.id,
-                        repository=review.repository,
-                        pull_request_number=review.pull_request_number,
-                        delivery_id=review.delivery_id,
-                        status=review.status,
-                        score=overall_score,
-                        security_score=review.security_score,
-                        performance_score=review.performance_score,
-                        architecture_score=review.architecture_score,
-                        documentation_score=review.documentation_score,
-                    )
-                    await self._repository.save_review(updated_review)
 
                 logger.info(
                     "testing_worker_task_completed",

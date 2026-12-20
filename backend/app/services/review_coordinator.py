@@ -21,6 +21,13 @@ class ReviewCoordinator:
         self._event_publisher = event_publisher
 
     async def check_and_finalize_review(self, review_id: str) -> None:
+        if hasattr(type(self._repository), "review_lock"):
+            async with self._repository.review_lock(review_id):
+                await self._check_and_finalize_review(review_id)
+        else:
+            await self._check_and_finalize_review(review_id)
+
+    async def _check_and_finalize_review(self, review_id: str) -> None:
         review = await self._repository.get_review(review_id)
         if not review:
             logger.warning("review_coordinator_review_not_found", review_id=review_id)

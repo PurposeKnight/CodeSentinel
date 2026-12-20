@@ -19,9 +19,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
     configure_logging(settings)
 
+    if settings.demo_mode:
+        if settings.app_env not in {"local", "development", "test"}:
+            raise RuntimeError("Demo mode is only available in local development.")
+        from app.infrastructure.demo import DemoEventPublisher, MemoryReviewRepository
+
+        app.state.review_repository = MemoryReviewRepository()
+        app.state.event_publisher = DemoEventPublisher(app.state.review_repository)
+        yield
+        await app.state.event_publisher.close()
+        return
+
     logger.info("application_starting", app_name=settings.app_name, environment=settings.app_env)
     app.state.settings = settings
     app.state.postgres_pool = await create_postgres_pool(settings)
+    from app.infrastructure.postgres_repository import PostgresReviewRepository
+
+    app.state.review_repository = PostgresReviewRepository(app.state.postgres_pool)
     await init_db(app.state.postgres_pool)
     app.state.redis_client = create_redis_client(settings)
     app.state.event_publisher = await create_event_publisher(settings)
@@ -65,6 +79,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(
         repositories.router, prefix=app_settings.api_v1_prefix, tags=["repositories"]
     )
+
+    @app.get(f"{app_settings.api_v1_prefix}/config")
+    async def public_config():
+        return {
+            "demo_mode": app_settings.demo_mode,
+            "local_login": app_settings.app_env in {"local", "development", "test"}
+            and app_settings.github_client_id in {None, "mock-client-id"},
+            "version": app_settings.app_version,
+        }
 
     return app
 

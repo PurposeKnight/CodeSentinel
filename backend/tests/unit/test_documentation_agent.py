@@ -82,12 +82,9 @@ async def test_documentation_worker_message_processing() -> None:
 
     # Verify task updates
     assert mock_repo.save_task.call_count == 2
-    # Verify save_review is called with the calculated overall score:
-    # Security=80, Documentation=90 -> Average = 85
-    assert mock_repo.save_review.call_count == 1
-    saved_review = mock_repo.save_review.call_args[0][0]
-    assert saved_review.documentation_score == 90
-    assert saved_review.score == 85
+    # Workers update only their own scores; the coordinator owns finalization.
+    mock_repo.update_review_scores.assert_awaited_once_with(mock_review.id, documentation_score=90)
+    mock_repo.save_review.assert_not_awaited()
 
     # Verify coordinator finalization is called
     mock_coordinator.check_and_finalize_review.assert_called_once_with(

@@ -5,6 +5,9 @@ from app.domain.models import AgentTask, PullRequestReview, User, UserSession
 
 
 class ReviewRepository(Protocol):
+    async def update_review_scores(self, review_id: str, **scores: int) -> None:
+        """Atomically update only the score fields owned by the calling agent."""
+
     async def save_review(self, review: PullRequestReview) -> None:
         """Save or update a pull request review entry."""
 

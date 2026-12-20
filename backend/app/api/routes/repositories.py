@@ -3,8 +3,9 @@ from typing import Annotated, Any
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
-from fastapi import APIRouter, Cookie, Depends, HTTPException, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, status
 
+from app.api.dependencies.access import require_repository_access
 from app.api.dependencies.services import get_review_repository
 from app.core.config import Settings, get_settings
 from app.domain.ports import ReviewRepository
@@ -56,7 +57,23 @@ async def get_current_user_from_session(
 async def list_repositories(
     user: Annotated[Any, Depends(get_current_user_from_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    request: Request,
 ) -> list[RepositoryResponse]:
+    if settings.demo_mode:
+        from app.infrastructure.demo import DEMO_REPOSITORIES
+
+        linked = request.app.state.review_repository.linked_repos
+        return [
+            RepositoryResponse(
+                id=repo_id,
+                name=name.split("/")[1],
+                full_name=name,
+                html_url=f"https://github.com/{name}",
+                description=description,
+                is_linked=name in linked,
+            )
+            for repo_id, name, description in DEMO_REPOSITORIES
+        ]
     # We will use Redis client to query linked repos
     import redis
 
@@ -151,10 +168,15 @@ async def list_repositories(
     status_code=status.HTTP_200_OK,
 )
 async def link_repository(
-    request: LinkRepositoryRequest,
+    data: LinkRepositoryRequest,
     user: Annotated[Any, Depends(get_current_user_from_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    request: Request,
 ):
+    await require_repository_access(user, data.repository, admin=True)
+    if settings.demo_mode:
+        request.app.state.review_repository.linked_repos.add(data.repository)
+        return {"success": True, "message": "Repository connected in this demo workspace."}
     import redis
 
     r_client = redis.Redis(
@@ -165,7 +187,7 @@ async def link_repository(
         decode_responses=True,
     )
 
-    repo_name = request.repository
+    repo_name = data.repository
 
     if user.github_token.startswith("mock-"):
         # Toggles linked status locally
@@ -238,10 +260,15 @@ async def link_repository(
     status_code=status.HTTP_200_OK,
 )
 async def unlink_repository(
-    request: LinkRepositoryRequest,
+    data: LinkRepositoryRequest,
     user: Annotated[Any, Depends(get_current_user_from_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    request: Request,
 ):
+    await require_repository_access(user, data.repository, admin=True)
+    if settings.demo_mode:
+        request.app.state.review_repository.linked_repos.discard(data.repository)
+        return {"success": True, "message": "Repository disconnected in this demo workspace."}
     import redis
 
     r_client = redis.Redis(
@@ -252,7 +279,7 @@ async def unlink_repository(
         decode_responses=True,
     )
 
-    repo_name = request.repository
+    repo_name = data.repository
     r_client.srem("codesentinel:linked_repos", repo_name)
     return {"success": True, "message": f"Successfully unlinked repository {repo_name}"}
 
@@ -269,6 +296,7 @@ async def get_repo_settings(
     repository: Annotated[ReviewRepository, Depends(get_review_repository)],
 ) -> RepositorySettingsResponse:
     repo_full_name = f"{owner}/{repo}"
+    await require_repository_access(user, repo_full_name, admin=True)
     settings = await repository.get_repository_settings(repo_full_name)
     if not settings:
         return RepositorySettingsResponse(
@@ -300,6 +328,7 @@ async def update_repo_settings(
     repository: Annotated[ReviewRepository, Depends(get_review_repository)],
 ):
     repo_full_name = f"{owner}/{repo}"
+    await require_repository_access(user, repo_full_name, admin=True)
     settings_dict = {
         "slack_webhook_url": update_data.slack_webhook_url,
         "alert_email": update_data.alert_email,

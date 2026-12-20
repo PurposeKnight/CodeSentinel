@@ -1,5 +1,6 @@
 import json
 import uuid
+from contextlib import asynccontextmanager
 from typing import Any
 
 import asyncpg
@@ -11,6 +12,44 @@ from app.domain.ports import ReviewRepository
 class PostgresReviewRepository(ReviewRepository):
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
+
+    @asynccontextmanager
+    async def review_lock(self, review_id: str):
+        # Serialize coordinators across worker processes for the same review.
+        async with self._pool.acquire() as connection:
+            async with connection.transaction():
+                await connection.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", review_id
+                )
+                yield
+
+    async def update_review_scores(self, review_id: str, **scores: int) -> None:
+        allowed = {
+            "security_score",
+            "architecture_score",
+            "performance_score",
+            "documentation_score",
+        }
+        if not scores or not set(scores) <= allowed:
+            raise ValueError("Unknown or empty score update")
+        fields = list(scores)
+        assignments = ", ".join(f"{field} = ${i + 2}" for i, field in enumerate(fields))
+        async with self._pool.acquire() as connection:
+            async with connection.transaction():
+                await connection.execute(
+                    f"UPDATE pull_request_reviews SET {assignments}, status = 'running', "
+                    "updated_at = CURRENT_TIMESTAMP WHERE id = $1 "
+                    "AND status NOT IN ('completed', 'failed')",
+                    uuid.UUID(review_id),
+                    *scores.values(),
+                )
+                await connection.execute(
+                    "UPDATE pull_request_reviews SET score = (SELECT AVG(value)::int "
+                    "FROM unnest(ARRAY[security_score, performance_score, "
+                    "architecture_score, documentation_score]) AS value) WHERE id = $1 "
+                    "AND status NOT IN ('completed', 'failed')",
+                    uuid.UUID(review_id),
+                )
 
     async def save_review(self, review: PullRequestReview) -> None:
         sql = """

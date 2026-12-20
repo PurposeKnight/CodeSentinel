@@ -5,7 +5,8 @@ from fastapi import status
 from fastapi.testclient import TestClient
 
 from app.api.dependencies.services import get_review_repository
-from app.domain.models import AgentTask, PullRequestReview
+from app.api.routes.repositories import get_current_user_from_session
+from app.domain.models import AgentTask, PullRequestReview, User
 from app.main import create_app
 
 
@@ -18,6 +19,9 @@ def mock_repository() -> AsyncMock:
 def client(mock_repository: AsyncMock) -> TestClient:
     app = create_app()
     app.dependency_overrides[get_review_repository] = lambda: mock_repository
+    app.dependency_overrides[get_current_user_from_session] = lambda: User(
+        "u1", 1, "local", None, None, "mock-token"
+    )
     return TestClient(app)
 
 
@@ -88,7 +92,7 @@ def test_get_review_detail_endpoint(client: TestClient, mock_repository: AsyncMo
 
 
 def test_get_review_detail_not_found(client: TestClient, mock_repository: AsyncMock) -> None:
-    review_id = "nonexistent-id"
+    review_id = "00000000-0000-0000-0000-000000000000"
     mock_repository.get_review.return_value = None
 
     response = client.get(f"/api/v1/reviews/{review_id}")

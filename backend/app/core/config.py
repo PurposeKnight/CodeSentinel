@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     frontend_url: str = "http://localhost:3000"
     session_cookie_secure: bool = False
+    demo_mode: bool = False
 
     log_level: str = "INFO"
 
