@@ -6,6 +6,7 @@ from openai import AsyncOpenAI
 from app.core.config import Settings
 from app.core.logging import get_logger
 from app.domain.ports import CodeReviewer
+from app.schemas.analysis import CodeAnalysisReport
 
 logger = get_logger(__name__)
 
@@ -27,6 +28,7 @@ class OpenAICodeReviewer(CodeReviewer):
         if self._is_mock:
             logger.info("openai_code_reviewer_mock_mode")
             return {
+                "demo": True,
                 "architecture_score": 90,
                 "performance_score": 85,
                 "findings": [
@@ -70,7 +72,7 @@ Provide your response in JSON format containing:
             content = response.choices[0].message.content
             if not content:
                 raise ValueError("OpenAI returned an empty response content.")
-            return json.loads(content)
+            return CodeAnalysisReport.model_validate(json.loads(content)).model_dump()
         except Exception as exc:
             logger.error("openai_code_reviewer_failed", error=str(exc))
             raise

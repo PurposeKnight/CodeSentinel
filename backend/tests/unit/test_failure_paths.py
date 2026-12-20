@@ -51,3 +51,34 @@ async def test_scanner_failure_is_not_a_clean_security_report():
 def test_invalid_repository_policies_are_rejected(data):
     with pytest.raises(ValidationError):
         RepositorySettingsUpdate(**data)
+
+
+@pytest.mark.asyncio
+async def test_sample_ai_reports_cannot_authorize_live_release():
+    repository, notifier, publisher = AsyncMock(), AsyncMock(), AsyncMock()
+    repository.get_review.return_value = PullRequestReview(
+        "r1",
+        "org/repo",
+        1,
+        None,
+        "pending",
+        security_score=100,
+    )
+    repository.get_repository_settings.return_value = None
+    repository.get_tasks.return_value = [
+        AgentTask(
+            "t1",
+            "r1",
+            "code-review-agent",
+            "completed",
+            report={"demo": True},
+        )
+    ]
+    await ReviewCoordinator(
+        repository,
+        notifier,
+        event_publisher=publisher,
+    ).check_and_finalize_review("r1")
+    assert repository.save_review.call_args.args[0].status == "failed"
+    assert "sample analysis" in repository.save_task.call_args.args[0].reason
+    publisher.publish_agent_task.assert_not_awaited()

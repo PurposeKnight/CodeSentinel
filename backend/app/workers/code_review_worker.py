@@ -191,7 +191,7 @@ async def run_worker(
 
     event_publisher = await create_event_publisher(settings)
 
-    git_service = GitService()
+    git_service = GitService(token=settings.github_token.get_secret_value())
     reviewer = OpenAICodeReviewer(settings)
     code_review_service = CodeReviewAgentService(git_service, reviewer)
 

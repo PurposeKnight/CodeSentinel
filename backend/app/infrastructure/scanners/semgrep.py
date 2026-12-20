@@ -3,7 +3,7 @@ import json
 from typing import Any
 
 from app.core.logging import get_logger
-from app.infrastructure.scanners.base import Scanner
+from app.infrastructure.scanners.base import Scanner, communicate_with_timeout
 
 logger = get_logger(__name__)
 
@@ -21,7 +21,7 @@ class SemgrepScanner(Scanner):
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
-            stdout, _ = await proc.communicate()
+            stdout, _ = await communicate_with_timeout(proc)
         except FileNotFoundError:
             logger.warning("semgrep_binary_not_found")
             raise

@@ -194,7 +194,7 @@ async def run_worker(
 
     event_publisher = await create_event_publisher(settings)
 
-    git_service = GitService()
+    git_service = GitService(token=settings.github_token.get_secret_value())
     explainer = OpenAIVulnerabilityExplainer(settings)
     security_service = SecurityAgentService(git_service, explainer)
 

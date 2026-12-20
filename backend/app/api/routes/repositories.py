@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 from typing import Annotated, Any
 from urllib.parse import urlsplit, urlunsplit
@@ -17,6 +18,19 @@ from app.schemas.repositories import (
 )
 
 router = APIRouter()
+
+
+def webhook_url(settings: Settings) -> str:
+    callback = urlsplit(settings.github_redirect_uri or "http://localhost:8000")
+    return urlunsplit(
+        (
+            callback.scheme,
+            callback.netloc,
+            f"{settings.api_v1_prefix}/webhooks/github",
+            "",
+            "",
+        )
+    )
 
 
 async def get_current_user_from_session(
@@ -83,8 +97,11 @@ async def list_repositories(
         db=settings.redis_db,
         password=settings.redis_password.get_secret_value() if settings.redis_password else None,
         decode_responses=True,
+        socket_timeout=3,
+        socket_connect_timeout=3,
     )
-    linked_repos = r_client.smembers("codesentinel:linked_repos") or set()
+    linked_repos = await asyncio.to_thread(r_client.smembers, "codesentinel:linked_repos") or set()
+    r_client.close()
 
     if user.github_token.startswith("mock-"):
         # Mock repositories for local testing
@@ -185,28 +202,22 @@ async def link_repository(
         db=settings.redis_db,
         password=settings.redis_password.get_secret_value() if settings.redis_password else None,
         decode_responses=True,
+        socket_timeout=3,
+        socket_connect_timeout=3,
     )
 
     repo_name = data.repository
 
     if user.github_token.startswith("mock-"):
         # Toggles linked status locally
-        r_client.sadd("codesentinel:linked_repos", repo_name)
+        await asyncio.to_thread(r_client.sadd, "codesentinel:linked_repos", repo_name)
+        r_client.close()
         return {"success": True, "message": f"Successfully mock-linked repository {repo_name}"}
 
     # Real GitHub API Webhook Registration
     webhook_secret = settings.github_webhook_secret.get_secret_value()
     # Replace public_url placeholder or redirect
-    callback_url = urlsplit(settings.github_redirect_uri or "http://localhost:8000")
-    public_url = urlunsplit(
-        (
-            callback_url.scheme,
-            callback_url.netloc,
-            f"{settings.api_v1_prefix}/webhooks/github",
-            "",
-            "",
-        )
-    )
+    public_url = webhook_url(settings)
 
     try:
         async with httpx.AsyncClient() as client:
@@ -231,7 +242,7 @@ async def link_repository(
             if hook_res.status_code not in (200, 201):
                 # If webhook already exists, register it in Redis anyway
                 if "already exists" in hook_res.text:
-                    r_client.sadd("codesentinel:linked_repos", repo_name)
+                    await asyncio.to_thread(r_client.sadd, "codesentinel:linked_repos", repo_name)
                     return {
                         "success": True,
                         "message": "Webhook already exists on GitHub, registered internally.",
@@ -241,7 +252,7 @@ async def link_repository(
                     detail=f"GitHub hook creation failed: {hook_res.text}",
                 )
 
-            r_client.sadd("codesentinel:linked_repos", repo_name)
+            await asyncio.to_thread(r_client.sadd, "codesentinel:linked_repos", repo_name)
             return {
                 "success": True,
                 "message": f"Successfully registered webhook on GitHub for {repo_name}",
@@ -277,10 +288,32 @@ async def unlink_repository(
         db=settings.redis_db,
         password=settings.redis_password.get_secret_value() if settings.redis_password else None,
         decode_responses=True,
+        socket_timeout=3,
+        socket_connect_timeout=3,
     )
 
     repo_name = data.repository
-    r_client.srem("codesentinel:linked_repos", repo_name)
+    if not user.github_token.startswith("mock-"):
+        async with httpx.AsyncClient(timeout=15) as client:
+            headers = {"Authorization": f"Bearer {user.github_token}"}
+            response = await client.get(
+                f"https://api.github.com/repos/{repo_name}/hooks?per_page=100",
+                headers=headers,
+            )
+            if response.status_code != 200:
+                raise HTTPException(
+                    status_code=502, detail="Could not retrieve repository webhooks."
+                )
+            for hook in response.json():
+                if hook.get("config", {}).get("url") == webhook_url(settings):
+                    deleted = await client.delete(
+                        f"https://api.github.com/repos/{repo_name}/hooks/{hook['id']}",
+                        headers=headers,
+                    )
+                    if deleted.status_code not in {204, 404}:
+                        raise HTTPException(status_code=502, detail="Could not remove the webhook.")
+    await asyncio.to_thread(r_client.srem, "codesentinel:linked_repos", repo_name)
+    r_client.close()
     return {"success": True, "message": f"Successfully unlinked repository {repo_name}"}
 
 

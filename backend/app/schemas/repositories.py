@@ -1,4 +1,5 @@
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -55,6 +56,20 @@ class RepositorySettingsUpdate(BaseModel):
         "documentation-agent",
         "deployment-agent",
     ]
+
+    @field_validator("slack_webhook_url")
+    @classmethod
+    def validate_slack_webhook(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        url = urlsplit(value)
+        if (
+            url.scheme != "https"
+            or url.netloc not in {"hooks.slack.com", "hooks.slack-gov.com"}
+            or not url.path.startswith("/services/")
+        ):
+            raise ValueError("Use an HTTPS Slack incoming webhook URL from hooks.slack.com.")
+        return value
 
     @field_validator("enabled_agents")
     @classmethod

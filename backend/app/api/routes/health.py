@@ -55,6 +55,9 @@ async def detailed_health(
     is_ok = all(
         item.get("status") == "ok" for item in detailed_data.get("dependencies", {}).values()
     )
+    is_ok = is_ok and all(
+        worker in {"online", "simulated"} for worker in detailed_data.get("workers", {}).values()
+    )
     return {
         "status": "ok" if is_ok else "degraded",
         "service": settings.app_name,

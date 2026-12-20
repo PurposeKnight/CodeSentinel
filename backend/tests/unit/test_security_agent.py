@@ -18,17 +18,22 @@ async def test_git_service_clones_and_checks_out() -> None:
     mock_proc.communicate.return_value = (b"", b"")
     mock_proc.returncode = 0
 
-    with patch("asyncio.create_subprocess_exec", return_value=mock_proc) as mock_exec:
+    response = MagicMock()
+    response.json.return_value = {"base": {"sha": "a" * 40}, "head": {"sha": "b" * 40}}
+    with (
+        patch("httpx.AsyncClient.get", return_value=response),
+        patch("asyncio.create_subprocess_exec", return_value=mock_proc) as mock_exec,
+    ):
         git_service = GitService()
         await git_service.clone_and_checkout_pr("org/repo", 42, "/tmp/dir")
 
-        assert mock_exec.call_count == 3
+        assert mock_exec.call_count == 4
         # Verify first call is clone
         assert mock_exec.call_args_list[0][0][1] == "clone"
         assert mock_exec.call_args_list[0][0][2] == "https://github.com/org/repo.git"
         # Verify second call is fetch PR branch
         assert "fetch" in mock_exec.call_args_list[1][0]
-        assert "pull/42/head" in mock_exec.call_args_list[1][0]
+        assert "b" * 40 in mock_exec.call_args_list[1][0]
         # Verify third call is checkout
         assert "checkout" in mock_exec.call_args_list[2][0]
         assert "FETCH_HEAD" in mock_exec.call_args_list[2][0]

@@ -89,7 +89,7 @@ class MemoryReviewRepository:
                 24 + index,
                 "demo-sample",
                 "failed" if blocked else "completed",
-                score=79 if blocked else 89,
+                score=78 if blocked else 89,
                 security_score=50 if blocked else 95,
                 architecture_score=88,
                 performance_score=82,
@@ -256,6 +256,7 @@ class DemoEventPublisher:
             self.repository,
             DemoNotifier(),
             event_publisher=self,
+            allow_sample_analysis=True,
         ).check_and_finalize_review(review_id)
 
     async def check(self):

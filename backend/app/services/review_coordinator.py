@@ -14,11 +14,13 @@ class ReviewCoordinator:
         notifier: NotificationPublisher,
         slack_publisher: SlackPublisher | None = None,
         event_publisher: EventPublisher | None = None,
+        allow_sample_analysis: bool = False,
     ) -> None:
         self._repository = repository
         self._notifier = notifier
         self._slack_publisher = slack_publisher
         self._event_publisher = event_publisher
+        self._allow_sample_analysis = allow_sample_analysis
 
     async def check_and_finalize_review(self, review_id: str) -> None:
         if hasattr(type(self._repository), "review_lock"):
@@ -93,6 +95,11 @@ class ReviewCoordinator:
                 if any(t.status == "failed" for t in analysis_tasks):
                     passed = False
                     reason = "Deployment gated: one or more analysis tasks failed."
+                elif not self._allow_sample_analysis and any(
+                    t.report and t.report.get("demo") for t in analysis_tasks
+                ):
+                    passed = False
+                    reason = "Deployment gated: configure a real AI key to replace sample analysis."
                 elif security_score is not None and security_score < min_security:
                     passed = False
                     reason = (

@@ -1,4 +1,9 @@
 import asyncio
+import base64
+import os
+import re
+
+import httpx
 
 from app.core.logging import get_logger
 
@@ -6,96 +11,74 @@ logger = get_logger(__name__)
 
 
 class GitService:
-    async def clone_and_checkout_pr(
-        self,
-        repository: str,
-        pr_number: int,
-        target_dir: str,
-    ) -> None:
-        clone_url = f"https://github.com/{repository}.git"
-        logger.info(
-            "git_clone_starting",
-            repository=repository,
-            pr_number=pr_number,
-            target_dir=target_dir,
-        )
+    def __init__(self, token: str | None = None):
+        self._token = token if token and not token.startswith("mock-") else None
 
-        # 1. Clone repository
+    def _environment(self):
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+        if self._token:
+            credentials = base64.b64encode(f"x-access-token:{self._token}".encode()).decode()
+            count = int(env.get("GIT_CONFIG_COUNT", "0"))
+            env[f"GIT_CONFIG_KEY_{count}"] = "http.https://github.com/.extraheader"
+            env[f"GIT_CONFIG_VALUE_{count}"] = f"AUTHORIZATION: basic {credentials}"
+            env["GIT_CONFIG_COUNT"] = str(count + 1)
+        return env
+
+    async def _run(self, *arguments: str) -> str:
         proc = await asyncio.create_subprocess_exec(
             "git",
-            "clone",
-            clone_url,
-            target_dir,
+            *arguments,
+            env=self._environment(),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        _, stderr = await proc.communicate()
+        try:
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=300)
+        except (TimeoutError, asyncio.CancelledError):
+            if proc.returncode is None:
+                proc.kill()
+            await proc.communicate()
+            raise
         if proc.returncode != 0:
-            err_msg = stderr.decode("utf-8", errors="ignore")
-            logger.error("git_clone_failed", repository=repository, error=err_msg)
-            raise RuntimeError(f"Git clone failed: {err_msg}")
+            raise RuntimeError(f"Git command failed: {stderr.decode(errors='replace')[:1000]}")
+        return stdout.decode("utf-8", errors="replace")
 
-        # 2. Fetch pull request branch
-        logger.info("git_fetch_pr_starting", pr_number=pr_number)
-        proc = await asyncio.create_subprocess_exec(
-            "git",
+    async def clone_and_checkout_pr(self, repository: str, pr_number: int, target_dir: str) -> None:
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) or pr_number <= 0:
+            raise ValueError("Invalid repository or pull request number")
+        headers = {"User-Agent": "CodeSentinel"}
+        if self._token:
+            headers["Authorization"] = f"Bearer {self._token}"
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.get(
+                f"https://api.github.com/repos/{repository}/pulls/{pr_number}",
+                headers=headers,
+            )
+            response.raise_for_status()
+            metadata = response.json()
+        base_sha = metadata["base"]["sha"]
+        head_sha = metadata["head"]["sha"]
+        if not all(re.fullmatch(r"[a-fA-F0-9]{40}", sha) for sha in (base_sha, head_sha)):
+            raise ValueError("GitHub returned an invalid commit reference")
+        logger.info("git_checkout_pr", repository=repository, pr_number=pr_number)
+        await self._run("clone", f"https://github.com/{repository}.git", target_dir)
+        await self._run("-C", target_dir, "fetch", "origin", head_sha)
+        await self._run("-C", target_dir, "checkout", "--detach", "FETCH_HEAD")
+        await self._run(
             "-C",
             target_dir,
             "fetch",
             "origin",
-            f"pull/{pr_number}/head",
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+            f"{base_sha}:refs/codesentinel/base",
         )
-        _, stderr = await proc.communicate()
-        if proc.returncode != 0:
-            err_msg = stderr.decode("utf-8", errors="ignore")
-            logger.error("git_fetch_failed", pr_number=pr_number, error=err_msg)
-            raise RuntimeError(f"Git fetch PR failed: {err_msg}")
-
-        # 3. Checkout FETCH_HEAD (the PR branch head)
-        logger.info("git_checkout_pr_starting")
-        proc = await asyncio.create_subprocess_exec(
-            "git",
-            "-C",
-            target_dir,
-            "checkout",
-            "FETCH_HEAD",
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        _, stderr = await proc.communicate()
-        if proc.returncode != 0:
-            err_msg = stderr.decode("utf-8", errors="ignore")
-            logger.error("git_checkout_failed", error=err_msg)
-            raise RuntimeError(f"Git checkout PR failed: {err_msg}")
-
-        logger.info("git_checkout_pr_completed", repository=repository, pr_number=pr_number)
 
     async def get_diff(self, target_dir: str) -> str:
-        logger.info("git_get_diff_starting", target_dir=target_dir)
-        # Try diffing against HEAD~1 (the commits added in the PR branch)
-        proc = await asyncio.create_subprocess_exec(
-            "git",
+        # Three-dot diff covers the entire PR relative to its actual target branch.
+        return await self._run(
             "-C",
             target_dir,
             "diff",
-            "HEAD~1",
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+            "--no-ext-diff",
+            "--no-textconv",
+            "refs/codesentinel/base...HEAD",
         )
-        stdout, _ = await proc.communicate()
-        if proc.returncode == 0:
-            return stdout.decode("utf-8", errors="ignore")
-
-        # Fallback to general diff against unstaged/staged files
-        proc = await asyncio.create_subprocess_exec(
-            "git",
-            "-C",
-            target_dir,
-            "diff",
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout, _ = await proc.communicate()
-        return stdout.decode("utf-8", errors="ignore")

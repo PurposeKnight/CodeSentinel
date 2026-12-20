@@ -189,7 +189,7 @@ async def run_worker(
 
     event_publisher = await create_event_publisher(settings)
 
-    git_service = GitService()
+    git_service = GitService(token=settings.github_token.get_secret_value())
     doc_analyzer = OpenAIDocAnalyzer(settings)
     documentation_service = DocumentationAgentService(git_service, doc_analyzer)
 

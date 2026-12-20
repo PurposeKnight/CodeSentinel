@@ -4,7 +4,7 @@ import pathlib
 from typing import Any
 
 from app.core.logging import get_logger
-from app.infrastructure.scanners.base import Scanner
+from app.infrastructure.scanners.base import Scanner, communicate_with_timeout
 
 logger = get_logger(__name__)
 
@@ -31,7 +31,7 @@ class TrivyScanner(Scanner):
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
-            await proc.communicate()
+            await communicate_with_timeout(proc)
         except FileNotFoundError:
             logger.warning("trivy_binary_not_found")
             raise

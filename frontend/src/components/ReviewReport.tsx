@@ -185,6 +185,15 @@ export default function ReviewReport({
           {error} This report may be out of date.
         </div>
       )}
+      {review.tasks?.some((item) => item.report?.demo) && (
+        <div className="notice">
+          <Icon name="book" size={18} />
+          <span>
+            This report includes sample AI findings. Demo reports illustrate the
+            workflow; they are not evidence about the real pull request.
+          </span>
+        </div>
+      )}
       <section
         className="metrics-grid report-metrics"
         aria-label="Review scores"

@@ -41,9 +41,9 @@ async def test_get_repository_settings_fallback_default(
     mock_repository.get_user.return_value = mock_user
     mock_repository.get_repository_settings.return_value = None  # Mocking no settings in DB
 
+    client.cookies.set("session_token", "valid-token")
     response = client.get(
         "/api/v1/repositories/owner-test/repo-test/settings",
-        cookies={"session_token": "valid-token"},
     )
     assert response.status_code == 200
     data = response.json()
@@ -77,10 +77,10 @@ async def test_save_repository_settings(client: TestClient, mock_repository: Asy
         "enabled_agents": ["security-agent", "code-review-agent"],
     }
 
+    client.cookies.set("session_token", "valid-token")
     response = client.post(
         "/api/v1/repositories/owner-test/repo-test/settings",
         json=payload,
-        cookies={"session_token": "valid-token"},
     )
     assert response.status_code == 200
     assert response.json()["success"] is True
