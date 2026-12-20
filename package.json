@@ -1,0 +1,9 @@
+{
+  "name": "codesentinel-workspace",
+  "private": true,
+  "scripts": {
+    "demo": "node scripts/dev.mjs --demo",
+    "dev": "node scripts/dev.mjs",
+    "test:ui": "npm --prefix frontend run test:e2e"
+  }
+}
