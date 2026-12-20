@@ -1,8 +1,8 @@
 export const WORKFLOW = "codesentinel.yml";
 export const POLICY_PATH = ".github/codesentinel.json";
 export const TOOL_REPOSITORY = "PurposeKnight/CodeSentinel";
-export const TOOL_REF = "079410075b104eadb83b9120415cdd44cf499d7b";
-export const VERSION = "0.2.0";
+export const TOOL_REF = "16a2b0e0b4a8c1c27a1d4b40915d9d65e56259f4";
+export const VERSION = "0.2.1";
 export const agentNames = [
   "security-agent",
   "code-review-agent",
