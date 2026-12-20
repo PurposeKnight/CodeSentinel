@@ -1,0 +1,96 @@
+name: CodeSentinel reusable review
+
+on:
+  workflow_call:
+    inputs:
+      pull_request_number:
+        type: string
+        required: true
+      policy:
+        type: string
+        default: '{}'
+      tool_ref:
+        type: string
+        default: main
+    secrets:
+      slack_webhook:
+        required: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: PurposeKnight/CodeSentinel
+          ref: ${{ inputs.tool_ref }}
+          path: sentinel-tools
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Resolve the pull request head
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+        run: python sentinel-tools/scripts/action_review.py plan
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.plan.outputs.head_sha }}
+          path: review-target
+          persist-credentials: false
+      - name: Install scanners from trusted sources
+        run: |
+          python -m pip install bandit semgrep pip-audit
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.18.2/gitleaks_8.18.2_linux_x64.tar.gz | tar -xz -C /tmp gitleaks
+          curl -fsSL https://github.com/aquasecurity/trivy/releases/download/v0.72.0/trivy_0.72.0_Linux-64bit.tar.gz | tar -xz -C /tmp trivy
+          sudo install /tmp/gitleaks /tmp/trivy /usr/local/bin/
+      - name: Run analysis without executing pull request code
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+          HEAD_SHA: ${{ steps.plan.outputs.head_sha }}
+          RUN_ID: ${{ github.run_id }}
+          POLICY: ${{ inputs.policy }}
+        run: python sentinel-tools/scripts/action_review.py scan review-target report.json
+      - name: Upload review report
+        uses: actions/upload-artifact@v4
+        with:
+          name: codesentinel-report
+          path: report.json
+          retention-days: 14
+      - name: Enforce release policy
+        run: python sentinel-tools/scripts/action_review.py gate report.json
+
+  notify:
+    needs: scan
+    if: ${{ always() && needs.scan.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: PurposeKnight/CodeSentinel
+          ref: ${{ inputs.tool_ref }}
+          path: sentinel-tools
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: codesentinel-report
+      - name: Publish review summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SLACK_WEBHOOK: ${{ secrets.slack_webhook }}
+        run: python sentinel-tools/scripts/action_review.py notify report.json
