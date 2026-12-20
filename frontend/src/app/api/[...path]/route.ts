@@ -1,5 +1,9 @@
 import { API_URL } from "@/lib/server-api";
+import { mode } from "@/lib/native/config";
+import { handleNativeApi } from "@/lib/native/api";
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const maxDuration = 60;
 async function proxy(
   request: Request,
   context: { params: Promise<{ path: string[] }> },
@@ -7,6 +11,7 @@ async function proxy(
   const { path } = await context.params;
   if (path[0] !== "v1" || path.some((part) => part === ".."))
     return Response.json({ detail: "Unknown API route." }, { status: 404 });
+  if (mode() !== "external") return handleNativeApi(request, path.slice(1));
   const url = new URL(request.url);
   const headers = new Headers();
   for (const name of ["cookie", "content-type", "accept"]) {

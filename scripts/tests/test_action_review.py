@@ -12,7 +12,10 @@ def test_static_review_never_executes_repository_code(tmp_path):
     marker = tmp_path / "executed.txt"
     (tmp_path / "main.py").write_text(f"open({str(marker)!r}, 'w').write('executed')\n")
     (tmp_path / "README.md").write_text("# Example")
-    security = lambda target: ({"findings": [], "errors": []}, 100)
+
+    def security(target):
+        return {"findings": [], "errors": []}, 100
+
     report = ENGINE["build_report"](
         tmp_path, ENGINE["DEFAULT_POLICY"], security_runner=security
     )
@@ -23,7 +26,9 @@ def test_static_review_never_executes_repository_code(tmp_path):
 
 
 def test_scanner_failure_cannot_pass_policy(tmp_path):
-    security = lambda target: ({"findings": [], "errors": ["scanner missing"]}, None)
+    def security(target):
+        return {"findings": [], "errors": ["scanner missing"]}, None
+
     report = ENGINE["build_report"](
         tmp_path, ENGINE["DEFAULT_POLICY"], security_runner=security
     )

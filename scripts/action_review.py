@@ -187,7 +187,9 @@ def security_analysis(target):
                                     item.get("Severity", "low"),
                                     f"{item.get('PkgName')}: {item.get('VulnerabilityID')}. "
                                     f"{item.get('Title', '')}",
-                                    recommendation=f"Upgrade to {item.get('FixedVersion') or 'a patched version'}.",
+                                    recommendation=(
+                                        f"Upgrade: {item.get('FixedVersion') or 'patched version'}."
+                                    ),
                                 )
                             )
                         for item in result.get("Misconfigurations") or []:
@@ -247,7 +249,9 @@ def security_analysis(target):
                                 "requirements.txt",
                                 "high",
                                 f"{dependency['name']} {dependency['version']}: {item['id']}",
-                                recommendation=f"Upgrade to {', '.join(item.get('fix_versions', []))}.",
+                                recommendation=(
+                                    f"Upgrade to {', '.join(item.get('fix_versions', []))}."
+                                ),
                             )
                         )
                 coverage.append({"scanner": "pip-audit", "status": "completed"})
@@ -534,7 +538,10 @@ def main():
             report.get("pull_request_number"), int
         ):
             raise ValueError("Report identity mismatch")
-        body = f"## CodeSentinel review\n\nStatus: **{report['status']}** · Score: {report.get('score')} / 100\n"
+        body = (
+            f"## CodeSentinel review\n\nStatus: **{report['status']}** · "
+            f"Score: {report.get('score')} / 100\n"
+        )
         body += f"\n[Open workflow and full report]({os.environ['RUN_URL']})\n"
         for task in report.get("tasks", [])[:5]:
             body += f"\n- {task['agent']}: {task['status']}"
@@ -551,7 +558,8 @@ def main():
             if error.code != 403:
                 raise
             print(
-                "PR comment unavailable with this run's permissions; report artifact is still available."
+                "PR comment unavailable with this run's permissions; "
+                "the report artifact is still available."
             )
         webhook = os.environ.get("SLACK_WEBHOOK", "")
         if webhook:

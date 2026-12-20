@@ -7,7 +7,7 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 12_000 },
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: "http://localhost:3100",
     channel: process.env.PLAYWRIGHT_CHANNEL || "chrome",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
@@ -23,8 +23,9 @@ export default defineConfig({
   ],
   webServer: {
     command: "node ../scripts/dev.mjs --demo --production",
-    url: "http://localhost:3000/api/v1/config",
+    env: { SENTINEL_PORT: "3100" },
+    url: "http://localhost:3100/api/v1/config",
     timeout: 60_000,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
   },
 });

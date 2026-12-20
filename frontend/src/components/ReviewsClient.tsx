@@ -11,10 +11,12 @@ export default function ReviewsClient({
   initialReviews,
   overview = false,
   username = "developer",
+  queued = false,
 }: {
   initialReviews: Review[];
   overview?: boolean;
   username?: string;
+  queued?: boolean;
 }) {
   const [reviews, setReviews] = useState(initialReviews);
   const [search, setSearch] = useState("");
@@ -34,10 +36,10 @@ export default function ReviewsClient({
       } catch (err) {
         if (active) setError((err as Error).message);
       } finally {
-        if (active) timer = setTimeout(refresh, 5000);
+        if (active) timer = setTimeout(refresh, 15000);
       }
     }
-    timer = setTimeout(refresh, 5000);
+    timer = setTimeout(refresh, 15000);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -92,6 +94,12 @@ export default function ReviewsClient({
   const max = Math.max(1, ...days.map((day) => day.count));
   return (
     <main className="main-wrapper">
+      {queued && (
+        <div className="notice notice-success" role="status">
+          Your review is queued on GitHub Actions. It may take a minute to
+          appear here. This page refreshes automatically.
+        </div>
+      )}
       <header className="page-header">
         <div>
           <div className="eyebrow">
@@ -236,7 +244,7 @@ export default function ReviewsClient({
           <div className="inline-actions">
             <span className="live-label">
               <span />
-              Refreshes every 5s
+              Refreshes every 15s
             </span>
             <button
               className="icon-button"

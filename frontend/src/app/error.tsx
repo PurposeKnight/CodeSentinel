@@ -10,8 +10,8 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
         </span>
         <h1>We couldn&apos;t load this page</h1>
         <p>
-          The API may be unavailable. Check your connection and make sure the
-          backend is running.
+          Check your connection and GitHub availability, then try again. The
+          application runs with this dashboard; no separate backend is needed.
         </p>
         <div className="inline-actions">
           <button className="button button-primary" onClick={reset}>

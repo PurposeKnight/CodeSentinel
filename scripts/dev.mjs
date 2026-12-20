@@ -6,32 +6,22 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const demo = process.argv.includes("--demo");
 const production = process.argv.includes("--production");
-const python = path.join(
-  root,
-  ".venv",
-  process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
-);
-if (
-  !existsSync(python) ||
-  !existsSync(path.join(root, "frontend/node_modules/next"))
-) {
-  console.error(
-    "Install dependencies first. See the Quick start section in README.md.",
-  );
+const port = process.env.SENTINEL_PORT || "3000";
+if (!existsSync(path.join(root, "frontend/node_modules/next"))) {
+  console.error("Install dependencies first: npm --prefix frontend ci");
   process.exit(1);
 }
 const env = {
   ...process.env,
-  API_URL: "http://127.0.0.1:8000",
+  SITE_URL: `http://localhost:${port}`,
   HOSTNAME: "127.0.0.1",
-  PORT: "3000",
+  PORT: port,
 };
 if (demo)
   Object.assign(env, {
-    DEMO_MODE: "true",
+    SENTINEL_MODE: "demo",
     APP_ENV: "local",
     GITHUB_CLIENT_ID: "mock-client-id",
-    FRONTEND_URL: "http://localhost:3000",
     SESSION_COOKIE_SECURE: "false",
   });
 const children = [];
@@ -60,21 +50,7 @@ function start(command, args, cwd) {
   });
 }
 console.log(
-  `Starting CodeSentinel ${demo ? "demo" : "local"} at http://localhost:3000`,
-);
-start(
-  python,
-  [
-    "-m",
-    "uvicorn",
-    "app.main:create_app",
-    "--factory",
-    "--host",
-    "127.0.0.1",
-    "--port",
-    "8000",
-  ],
-  path.join(root, "backend"),
+  `Starting CodeSentinel ${demo ? "demo" : "local"} at http://localhost:${port}`,
 );
 if (production) {
   const frontend = path.join(root, "frontend");
@@ -102,7 +78,7 @@ if (production) {
       "--hostname",
       "127.0.0.1",
       "--port",
-      "3000",
+      port,
     ],
     path.join(root, "frontend"),
   );

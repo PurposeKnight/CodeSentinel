@@ -8,6 +8,7 @@ export default function Status({ value }: { value: string }) {
     offline: "Offline",
     simulated: "Simulated",
     ok: "Healthy",
+    "on-demand": "On demand",
   };
   return (
     <span className={`status status-${value}`}>

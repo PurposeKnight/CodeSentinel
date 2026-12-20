@@ -10,9 +10,12 @@
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write src tests *.ts *.mjs",
-    "format:check": "prettier --check src tests *.ts *.mjs"
+    "format:check": "prettier --check src tests *.ts *.mjs",
+    "test:unit": "node --import tsx --test tests/unit/*.test.ts"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
+    "jose": "^6.3.1",
     "next": "16.2.10",
     "react": "19.2.4",
     "react-dom": "19.2.4"
@@ -27,6 +30,8 @@
     "eslint-config-next": "16.2.10",
     "prettier": "^3.10.3",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "yaml": "^2.9.1"
   }
 }

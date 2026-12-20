@@ -7,6 +7,10 @@ export interface Config {
   demo_mode: boolean;
   local_login: boolean;
   version: string;
+  hosting_mode?: string;
+  github_ready?: boolean;
+  setup_required?: boolean;
+  callback_url?: string;
 }
 export interface Repository {
   id: number;
@@ -56,12 +60,20 @@ export interface Review {
   created_at: string | null;
   updated_at: string | null;
   tasks?: AgentTask[];
+  workflow_url?: string;
+  engine?: string;
 }
 export interface Policy {
-  slack_webhook_url: string | null;
+  slack_webhook_url?: string | null;
   min_security_score: number;
   min_overall_score: number;
   enabled_agents: string[];
+}
+export interface RepositoryOperation {
+  success: boolean;
+  message: string;
+  setup_url?: string;
+  is_linked?: boolean;
 }
 export const agents = [
   {
@@ -73,17 +85,19 @@ export const agents = [
   {
     key: "code-review-agent",
     name: "Code quality",
-    description: "Review architecture, readability, and performance.",
+    description:
+      "Flag structural issues and unusually large functions or source files.",
   },
   {
     key: "testing-agent",
     name: "Tests",
-    description: "Identify missing tests and suggest useful test cases.",
+    description: "Find test files and suggest cases. Tests are not executed.",
   },
   {
     key: "documentation-agent",
     name: "Documentation",
-    description: "Review project documentation and suggest improvements.",
+    description:
+      "Check the README and Python docstrings, and suggest improvements.",
   },
   {
     key: "deployment-agent",

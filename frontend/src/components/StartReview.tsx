@@ -32,7 +32,7 @@ export default function StartReview({
     setBusy(true);
     setError("");
     try {
-      const review = await api<Review>("/reviews", {
+      const review = await api<Review & { queued?: boolean }>("/reviews", {
         method: "POST",
         body: JSON.stringify({
           repository: repo.trim(),
@@ -40,7 +40,9 @@ export default function StartReview({
         }),
       });
       setOpen(false);
-      router.push(`/reviews/${review.id}`);
+      router.push(
+        review.queued ? "/reviews?queued=1" : `/reviews/${review.id}`,
+      );
       router.refresh();
     } catch (err) {
       setError((err as Error).message);

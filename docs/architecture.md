@@ -1,58 +1,43 @@
-# Architecture
+# Backend-free deployment architecture
 
-CodeSentinel is a Next.js dashboard backed by a FastAPI application and independent RabbitMQ consumers. PostgreSQL owns durable reviews, agent tasks, users, sessions, and repository policies. Redis stores connected repository names and short-lived worker heartbeats.
-
-## Review lifecycle
+The default application is a Next.js project deployed on Vercel. Its route handlers implement authentication, repository configuration, workflow dispatch, and report access. A reusable GitHub Actions workflow runs the static scanners. There is no separately hosted API, database, broker, or persistent worker in this path.
 
 ```mermaid
 flowchart LR
-    A[GitHub webhook or manual review] --> B[Plan enabled agents]
-    B --> C[Save complete task plan]
-    C --> D[RabbitMQ]
-    D --> E[Security]
-    D --> F[Code quality]
-    D --> G[Test recommendations]
-    D --> H[Documentation]
-    E & F & G & H --> I[Review coordinator]
-    I --> J{Analysis complete and gates pass?}
-    J -->|No| K[Failed review with reasons]
-    J -->|Yes| L[Simulated deployment and health probe]
-    L --> M[Final report]
-    K --> M
-    M --> N[Dashboard / GitHub / Slack]
+  U[Developer] --> V[Vercel dashboard + native API]
+  V --> O[GitHub OAuth]
+  V --> P[Repository setup / policy PR]
+  P --> W[PR-triggered Actions workflow]
+  V -->|Manual dispatch| W
+  W --> S[Static scanners and source heuristics]
+  S --> A[GitHub report artifact]
+  A --> V
+  S --> G[Release-policy workflow check]
+  S --> N[Optional PR / Slack summary]
 ```
 
-The planner persists every analysis task before publishing the first one. This prevents a fast consumer from finalizing an incomplete plan. Individual workers atomically update only their own score columns before marking a task complete. A PostgreSQL advisory lock serializes coordinator decisions for a review across worker processes. Failed analysis cannot pass a release check. The API permits a manual review without a connected webhook.
+## State and identity
 
-## Authentication and access
+Live OAuth tokens are encrypted using the established JOSE library in an HTTP-only, same-site session cookie. A deployment secret protects sessions and an OAuth state cookie binds the callback to the initiating browser. Live session cookies expire after at most eight hours and use Secure on HTTPS. The browser does not receive the plaintext OAuth token or client secret in API responses.
 
-OAuth login uses a short-lived, HTTP-only state cookie. Callback state is verified before exchanging the authorization code. Sessions expire after seven days. Session cookies are HTTP-only and can be marked Secure for HTTPS deployments. Mock login is restricted to local development environments. APIs verify session expiry; review access is checked against GitHub repository permissions, and repository settings require administrator permission.
+Repository policies are non-secret JSON files reviewed in GitHub PRs. Reports are Actions artifacts retained for 14 days. Transient in-process caches reduce GitHub API usage but are not required for correctness. Losing a Vercel instance does not lose a live review, policy, or session record.
 
-The frontend uses a server-side API URL for page data and proxies browser requests through `/api/v1`. This preserves same-origin cookies and supports container networking without exposing internal hostnames to browsers.
+Demo state is a bounded cookie containing only sample repository choices, policies, and simulated review timestamps. It conveys no live GitHub access. Each request reconstructs the demo from the cookie, without backend memory or external network access. Demo interactions are labeled and reset on sign-out.
 
-GitHub OAuth user tokens manage repository webhooks. A configured service token authenticates worker clones and publishes GitHub reviews. These are separate roles. The service token must be authorized for every private repository being scanned. Database tokens are currently stored in plaintext; protect database access and integrate an encrypted credential store before a shared production deployment.
+## Workflow setup
 
-## Analysis boundaries
+Connect, settings changes, and disconnect create commits on a `codesentinel/setup` branch and open or update a PR. The default branch remains untouched until a repository administrator merges the PR. Installed workflows reference the trusted reusable workflow and tool source at a pinned commit. Branch protection and required-check rules are configured separately by the repository owner.
 
-Security analysis runs five scanner adapters concurrently. Operational errors fail the analysis instead of producing empty success reports. Scanner processes have a timeout and are terminated on timeout/cancellation. pip-audit targets the checked-out repository's requirements file, not the worker environment. Gitleaks output is redacted.
+## Analysis boundary
 
-GitHub PR metadata pins the reviewed head and base commits. A three-dot diff includes the complete PR relative to its target branch. AI score schemas reject missing, out-of-range, or non-integer values. Documentation and test recommendations are based on bounded source excerpts; they do not measure coverage or run tests. Treat suggested fixes as proposals for developer review.
+The workflow checks out pinned tool source separately from the PR head, installs scanner tools from trusted sources, and runs static analysis. It does not run project code or install project dependencies. Scanner subprocess environments exclude OAuth, Actions runtime, and Slack tokens. Python audits accept only simple pinned requirements and disable pip-based resolution. Notification work runs separately from scans.
 
-## Release and notification boundaries
+Security scoring uses scanner severities. Code quality and documentation scores are static heuristics with a stated sampling scope. Test discovery does not measure coverage or execute tests; performance remains unscored. Missing/failed tools fail analysis. No AI key is required and heuristic results are not presented as model-generated reviews.
 
-Repository policies choose agents and minimum scores. The release worker currently simulates deployment and rollback and probes the configured API readiness endpoint. It does not connect to a deployment provider. A failed health probe fails the release task. GitHub comments and Slack summaries are notifications; branch protection and required CI checks must be configured separately.
+## Report access
 
-Coordinator state is persisted before external notifications. A notification failure does not undo the saved report. Durable notification retries/outbox delivery and webhook replay deduplication remain operational extensions. This is an application baseline, not a claim of production high availability.
+The dashboard verifies repository access and workflow identity before reading reports. Artifact downloads follow GitHub's signed redirect without forwarding the OAuth authorization header. Compressed and uncompressed sizes are bounded, only `report.json` is read, and report identity and scores are checked. Missing/expired artifacts remain visibly unavailable rather than being replaced by successful sample results.
 
-## Demo mode
+## Legacy stack
 
-`DEMO_MODE=true` in a local environment substitutes an in-memory repository and simulated task publisher. It keeps the same authentication, review, policy, and report APIs, but makes no external GitHub, scanner, AI, Slack, or deployment calls. Sample reviews are seeded on startup. The UI labels this mode and its simulated diagnostics. Restarting the API resets the workspace.
-
-## Service entry points
-
-- API: `uvicorn app.main:create_app --factory`
-- Planner: `python -m app.workers.planner_worker`
-- Agents: `python -m app.workers.{security,code_review,testing,documentation,deployment}_worker`
-- Frontend development/demo launcher: `npm run demo` from the repository root
-
-Compose owns full-stack configuration. The API and each worker need PostgreSQL and RabbitMQ; heartbeats also need Redis. Liveness is `/health`; readiness is `/health/ready`; detailed diagnostics are `/api/v1/health/detailed`.
+The `backend` directory and Docker Compose stack remain for existing installations. Explicit `SENTINEL_MODE=external` enables the old proxy through `API_URL`; otherwise the native API is used even if a leftover API_URL exists. The legacy stack is optional and is not deployed as part of the Vercel-only project.

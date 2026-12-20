@@ -39,7 +39,7 @@ export default async function LoginPage({
               [
                 "shield",
                 "Catch what matters",
-                "Security scanners find risks. AI helps explain the fix.",
+                "Security scanners surface risks and recommended next steps.",
               ],
               [
                 "review",
@@ -94,7 +94,9 @@ export default async function LoginPage({
             <>
               <a
                 className="button button-dark login-button"
-                href="/api/v1/auth/login"
+                href={
+                  config.demo_mode ? "/api/v1/auth/demo" : "/api/v1/auth/login"
+                }
               >
                 <Icon name="code" />
                 {config.demo_mode
@@ -106,7 +108,7 @@ export default async function LoginPage({
               </a>
               <p className="login-fineprint">
                 {config.demo_mode
-                  ? "No account or API keys needed. Sample reports and simulated reviews only; no repositories are modified."
+                  ? "No account or API keys needed. Sample reports and simulated reviews only; no repositories are modified. Runs on Vercel without a backend server."
                   : config.local_login
                     ? "Local development login is enabled. Configure GitHub OAuth before using this with your team."
                     : "GitHub authorization lets CodeSentinel list your repositories and register pull request webhooks."}
@@ -114,11 +116,8 @@ export default async function LoginPage({
             </>
           ) : (
             <div className="notice notice-error">
-              <strong>Backend is not running</strong>
-              <p>
-                Start the API, then refresh this page. See the README for the
-                demo setup commands.
-              </p>
+              <strong>Workspace is temporarily unavailable</strong>
+              <p>Refresh this page or check the deployment settings.</p>
               <Link href="/login" className="text-link">
                 Try again <Icon name="refresh" size={14} />
               </Link>

@@ -8,7 +8,8 @@ export default async function ReviewPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!/^(?:[0-9a-f-]{36}|demo-[a-z0-9-]+|[\w.-]+~[\w.-]+~[1-9]\d*)$/i.test(id))
+    notFound();
   let review: Review;
   try {
     review = await serverApi<Review>(`/reviews/${id}`);

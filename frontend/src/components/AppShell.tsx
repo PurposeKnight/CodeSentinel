@@ -148,7 +148,8 @@ export default function AppShell({
           <div className="demo-banner">
             <span>
               <strong>Demo workspace</strong> · Sample reports and simulated
-              reviews. Changes reset when the backend restarts.
+              reviews. Demo data is stored in your browser; sign out to reset
+              it.
             </span>
             <Link href="/guide">
               Connect the real thing <Icon name="arrow" size={14} />

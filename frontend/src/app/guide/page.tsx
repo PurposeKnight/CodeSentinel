@@ -1,69 +1,78 @@
 import Link from "next/link";
 import Icon from "@/components/Icon";
-import { agents } from "@/lib/types";
-export default function GuidePage() {
+import { agents, type Config } from "@/lib/types";
+import { serverApi } from "@/lib/server-api";
+export default async function GuidePage() {
+  const config = await serverApi<Config>("/config", false);
   return (
     <main className="main-wrapper">
       <header className="page-header">
         <div>
-          <div className="eyebrow">A LITTLE CONTEXT GOES A LONG WAY</div>
-          <h1>Meet your pull request co-pilot.</h1>
+          <div className="eyebrow">YOUR REPOSITORY. YOUR REVIEW STANDARDS.</div>
+          <h1>PR reviews, without a backend server.</h1>
           <p>
-            CodeSentinel helps you understand what changed, what might go wrong,
-            and what to improve.
+            The dashboard runs on Vercel. GitHub Actions runs the scanners and
+            stores your reports.
           </p>
         </div>
         <Link href="/repositories" className="button button-primary">
-          Connect a repository
+          Choose a repository
           <Icon name="arrow" size={16} />
         </Link>
       </header>
       <div className="notice">
         <Icon name="shield" size={19} />
         <span>
-          <strong>What does this tool do?</strong> It combines security scans
-          and AI assisted analysis into one pull request report, then checks
-          that report against the standards you choose. Developers review the
-          recommendations and decide what to merge.
+          <strong>No hosting stack to maintain.</strong> You do not need
+          FastAPI, Docker, PostgreSQL, Redis, RabbitMQ, or a separate API
+          address for this deployment. The demo works immediately; real
+          repositories need one-time GitHub sign-in configuration.
         </span>
       </div>
       <section className="guide-grid">
         {[
           [
             "01",
-            "Connect your code",
-            "Sign in with GitHub and connect a repository. CodeSentinel registers a webhook so new and updated pull requests can start reviews automatically.",
-            "/repositories",
-            "Choose repositories",
+            "Sign in with GitHub",
+            "Authorize repository and workflow access. CodeSentinel keeps the OAuth token in an encrypted HTTP-only session cookie, without a session database.",
+            "/api/v1/auth/login",
+            "Connect GitHub",
           ],
           [
             "02",
-            "Understand the review",
-            "Security scanners look for vulnerabilities and secrets. Other agents review code quality, tests, and documentation. Every finding includes context and a recommended next step.",
-            "/reviews",
-            "Explore reviews",
+            "Merge the setup PR",
+            "Connect opens a pull request containing a pinned Actions workflow and a non-secret policy. Review and merge it once to enable scans.",
+            "/repositories",
+            "Set up a repository",
           ],
           [
             "03",
-            "Set your release standards",
-            "Choose which agents run and the minimum acceptable scores in repository settings. Failed analysis or low scores block the release check.",
-            "/repositories",
-            "Set your standards",
+            "Review a pull request",
+            "New and updated PRs start the workflow automatically. You can also choose New review for an existing PR. Reports appear here after GitHub uploads the artifact.",
+            "/reviews",
+            "View review history",
           ],
         ].map(([number, title, text, href, cta]) => (
           <article className="panel guide-card" key={number}>
             <span className="step-number">{number}</span>
             <h2>{title}</h2>
             <p>{text}</p>
-            <Link href={href} className="text-link">
-              {cta}
-              <Icon name="arrow" size={14} />
-            </Link>
+            {href.startsWith("/api/") ? (
+              <a className="text-link" href={href}>
+                {cta}
+                <Icon name="arrow" size={14} />
+              </a>
+            ) : (
+              <Link href={href} className="text-link">
+                {cta}
+                <Icon name="arrow" size={14} />
+              </Link>
+            )}
           </article>
         ))}
       </section>
       <section className="panel guide-section">
-        <h2>A review has five parts</h2>
+        <h2>What each review checks</h2>
         <div className="agent-grid">
           {agents.map((agent, index) => (
             <article className="agent-explainer" key={agent.key}>
@@ -80,85 +89,111 @@ export default function GuidePage() {
             </article>
           ))}
         </div>
-      </section>
-      <section className="panel guide-section">
-        <h2>What do the scores mean?</h2>
         <p>
-          Scores range from 0 to 100. The security score starts at 100 and
-          deducts 25 points per critical finding, 15 per high finding, and 5 per
-          medium finding. Architecture, performance, and documentation scores
-          come from AI analysis. The overall score is the average of available
-          category scores.
-        </p>
-        <p>
-          Default release thresholds are <strong>70 for security</strong> and{" "}
-          <strong>60 overall</strong>. You can change them for each repository.
-          A passing review is useful evidence; it does not guarantee your code
-          is safe. AI recommendations should always be checked by a developer.
+          Security uses Bandit, Gitleaks, Semgrep, Trivy, and applicable pinned
+          Python dependency audits. Code and documentation scores use
+          transparent static heuristics. Tests are discovered but never
+          executed. Performance is not benchmarked, so it is left unscored. No
+          paid AI service is required.
         </p>
       </section>
       <section className="panel guide-section">
-        <h2>From demo to a real workspace</h2>
+        <h2>One-time setup for the workspace owner</h2>
         <p>
-          The demo uses sample reports and simulated review agents. It does not
-          clone repositories, run scanners, create GitHub webhooks, send Slack
-          alerts, or deploy anything. Its data resets when the backend restarts.
+          {config.github_ready
+            ? "GitHub sign-in is configured. You can connect real repositories."
+            : "You are using the demo because GitHub sign-in has not been configured yet. The application itself is already running."}
         </p>
-        <ul>
+        <ol>
           <li>
-            Start the full stack with <code>docker compose up --build</code>{" "}
-            using the root environment file.
+            Create a GitHub OAuth application in GitHub Settings ? Developer
+            settings ? OAuth Apps.
           </li>
           <li>
-            Set <code>DEMO_MODE=false</code>, configure GitHub OAuth and a
-            GitHub service token, and provide a webhook URL GitHub can reach.
+            Use your dashboard URL as the homepage and this exact authorization
+            callback URL: <code>{config.callback_url}</code>
           </li>
           <li>
-            Set an OpenAI compatible API key to enable real AI analysis. The
-            placeholder key returns labeled sample AI findings.
+            In Vercel environment variables, set <code>GITHUB_CLIENT_ID</code>,{" "}
+            <code>GITHUB_CLIENT_SECRET</code>, and a random{" "}
+            <code>SESSION_SECRET</code> of at least 32 characters.
           </li>
           <li>
-            Connect a repository from the Repositories page, then open a pull
-            request or choose New review.
+            Set <code>SITE_URL</code> to your stable dashboard URL, then
+            redeploy. Remove an old <code>API_URL</code> setting; it is not
+            required.
           </li>
-        </ul>
+        </ol>
         <p>
-          Deployment triggers and rollback are simulated in this version. The
-          release gate evaluates your policy; an external deployment pipeline
-          still needs to be integrated. Email notifications are not implemented.
+          Never put these secrets in source files or repository policy files.
+          GitHub tokens stay server-side and are not passed to scanner
+          subprocesses.
+        </p>
+      </section>
+      <section className="panel guide-section">
+        <h2>Policies and reports</h2>
+        <p>
+          Change the enabled checks and minimum scores in repository settings.
+          Live policy changes open a pull request; merge it to apply the new
+          policy. The default security threshold is 70 and overall threshold is
+          60. Failed analysis fails the review instead of producing a clean
+          report.
+        </p>
+        <p>
+          GitHub Actions stores reports for 14 days under the repository?s
+          access controls. Export a report if you need a longer-lived copy.
+          Standard runners in public repositories are free; private repository
+          compute and artifact storage have GitHub plan allowances. Set the
+          workflow as a required check in branch protection if it should prevent
+          merging.
+        </p>
+        <p>
+          For optional Slack notifications, add{" "}
+          <code>CODESENTINEL_SLACK_WEBHOOK</code> as a repository Actions
+          secret. GitHub may require a maintainer to approve workflows from
+          forks, and fork permissions can prevent posting a PR comment. The
+          report artifact remains the source of truth.
         </p>
       </section>
       <section className="panel guide-section">
         <h2>Questions you might have</h2>
         <details>
-          <summary>Will CodeSentinel change my source code?</summary>
+          <summary>Is the demo a real scan?</summary>
           <p>
-            No. It reads the pull request and recommends changes. Suggested
-            fixes are shown in the report for you to review and apply.
+            No. The demo uses labeled sample findings and browser-cookie state.
+            It runs without network calls to GitHub or a backend. Sign out to
+            reset it.
           </p>
         </details>
         <details>
-          <summary>Why is a review waiting?</summary>
+          <summary>Does this execute pull request code?</summary>
           <p>
-            Reviews wait while the enabled agents process their tasks. Open
-            System health to check whether all workers are online. An offline
-            worker needs to be restarted.
+            No. The workflow performs static analysis and does not install
+            project dependencies or run project tests. Scanner tools are
+            installed separately from trusted sources.
           </p>
         </details>
         <details>
-          <summary>Can I review an existing pull request?</summary>
+          <summary>Why is a review queued?</summary>
           <p>
-            Yes. Choose New review and enter the repository and pull request
-            number, or paste a GitHub pull request URL. A connected webhook is
-            not required for a manual review.
+            GitHub may be waiting for an available runner or maintainer
+            approval. Open the repository?s Actions tab for the current queue
+            status and logs.
           </p>
         </details>
         <details>
-          <summary>What if a scanner or AI request fails?</summary>
+          <summary>Can this deploy my application?</summary>
           <p>
-            The affected analysis fails and prevents the release check from
-            passing. Fix the underlying configuration or connectivity problem,
-            then start a new review.
+            No. The release gate is an Actions check against your review policy.
+            Application deployment remains a separate CI/CD step.
+          </p>
+        </details>
+        <details>
+          <summary>How do I disconnect?</summary>
+          <p>
+            Choose Disconnect on the repository card and merge the resulting
+            pull request. It removes the workflow and policy. Existing Actions
+            reports remain available until their artifacts expire.
           </p>
         </details>
       </section>

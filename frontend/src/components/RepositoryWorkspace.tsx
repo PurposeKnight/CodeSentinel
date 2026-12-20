@@ -1,7 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { agents, type Policy, type Repository } from "@/lib/types";
+import {
+  agents,
+  type Policy,
+  type Repository,
+  type RepositoryOperation,
+} from "@/lib/types";
 import Icon from "./Icon";
 import Modal from "./Modal";
 import StartReview from "./StartReview";
@@ -13,7 +18,7 @@ function Settings({
 }: {
   repository: Repository;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (result: RepositoryOperation) => void;
 }) {
   const [policy, setPolicy] = useState<Policy | null>(null);
   const [error, setError] = useState("");
@@ -34,11 +39,14 @@ function Settings({
     setSaving(true);
     setError("");
     try {
-      await api(`/repositories/${repository.full_name}/settings`, {
-        method: "POST",
-        body: JSON.stringify(policy),
-      });
-      onSaved();
+      const result = await api<RepositoryOperation>(
+        `/repositories/${repository.full_name}/settings`,
+        {
+          method: "POST",
+          body: JSON.stringify(policy),
+        },
+      );
+      onSaved(result);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -141,25 +149,14 @@ function Settings({
                 review.
               </div>
             )}
-            <label>
-              Slack notifications <span className="muted">(optional)</span>
-              <input
-                type="url"
-                value={policy.slack_webhook_url || ""}
-                disabled={saving}
-                onChange={(event) =>
-                  setPolicy({
-                    ...policy,
-                    slack_webhook_url: event.target.value || null,
-                  })
-                }
-                placeholder="https://hooks.slack.com/services/…"
-              />
-              <small>
-                Send a summary when a review finishes. Leave blank to use the
-                server default.
-              </small>
-            </label>
+            <div className="notice">
+              <span>
+                Optional Slack alerts use the{" "}
+                <code>CODESENTINEL_SLACK_WEBHOOK</code> Actions secret in your
+                GitHub repository. Credentials are never saved in the public
+                policy file.
+              </span>
+            </div>
             <div className="modal-actions">
               <button
                 type="button"
@@ -202,6 +199,7 @@ export default function RepositoryWorkspace({
   const [selected, setSelected] = useState<Repository | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
+  const [setupUrl, setSetupUrl] = useState("");
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   async function toggle(repo: Repository) {
@@ -209,18 +207,22 @@ export default function RepositoryWorkspace({
     setError("");
     setNotice("");
     try {
-      await api(`/repositories/${repo.is_linked ? "unlink" : "link"}`, {
-        method: "POST",
-        body: JSON.stringify({ repository: repo.full_name }),
-      });
+      const result = await api<RepositoryOperation>(
+        `/repositories/${repo.is_linked ? "unlink" : "link"}`,
+        {
+          method: "POST",
+          body: JSON.stringify({ repository: repo.full_name }),
+        },
+      );
       setRepos((current) =>
         current.map((item) =>
-          item.id === repo.id ? { ...item, is_linked: !item.is_linked } : item,
+          item.id === repo.id
+            ? { ...item, is_linked: result.is_linked ?? !item.is_linked }
+            : item,
         ),
       );
-      setNotice(
-        `${repo.full_name} ${repo.is_linked ? "disconnected" : "connected"}.`,
-      );
+      setNotice(result.message);
+      setSetupUrl(result.setup_url || "");
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -231,7 +233,7 @@ export default function RepositoryWorkspace({
     setRefreshing(true);
     setError("");
     try {
-      setRepos(await api<Repository[]>("/repositories"));
+      setRepos(await api<Repository[]>("/repositories?refresh=1"));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -271,8 +273,9 @@ export default function RepositoryWorkspace({
           <strong>
             {connected} of {repos.length} repositories connected.
           </strong>{" "}
-          Connected repositories receive automatic reviews on new or updated
-          pull requests. You can also review a pull request manually.
+          Connect opens a setup pull request. Merge it once to enable automatic
+          reviews and manual scans. Settings changes also arrive as pull
+          requests.
         </span>
       </div>
       <div className="repositories-toolbar">
@@ -310,6 +313,16 @@ export default function RepositoryWorkspace({
       {notice && (
         <div className="notice notice-success" role="status">
           {notice}
+          {setupUrl.startsWith("https://github.com/") && (
+            <a
+              className="text-link"
+              href={setupUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open setup pull request <Icon name="external" size={14} />
+            </a>
+          )}
         </div>
       )}
       <section className="repository-grid">
@@ -404,10 +417,13 @@ export default function RepositoryWorkspace({
         <Settings
           repository={selected}
           onClose={() => setSelected(null)}
-          onSaved={() => {
+          onSaved={(result) => {
             setNotice(
-              `Settings saved for ${selected.full_name}. They apply to new reviews.`,
+              result.setup_url
+                ? result.message
+                : `Settings saved for ${selected.full_name}. They apply to new reviews.`,
             );
+            setSetupUrl(result.setup_url || "");
             setSelected(null);
           }}
         />

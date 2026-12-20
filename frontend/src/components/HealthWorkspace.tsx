@@ -8,6 +8,7 @@ interface Health {
   version: string;
   details: {
     demo?: boolean;
+    hosting_mode?: string;
     dependencies: Record<
       string,
       { status: string; latency_ms?: number | null; detail?: string }
@@ -16,9 +17,18 @@ interface Health {
   };
 }
 const dependencies: Record<string, [string, string]> = {
-  postgres: ["PostgreSQL", "Stores reviews, reports, sessions, and policies"],
-  redis: ["Redis", "Tracks repository connections and worker heartbeats"],
-  rabbitmq: ["RabbitMQ", "Delivers review tasks to the right agent"],
+  functions: [
+    "Vercel application",
+    "Authentication and API routes run with the dashboard",
+  ],
+  github: [
+    "GitHub API",
+    "Repository access, workflow installation, and review dispatch",
+  ],
+  artifacts: [
+    "Review reports",
+    "Reports are stored as GitHub Actions artifacts",
+  ],
 };
 const workers: Record<string, [string, string]> = {
   "planner-worker": [
@@ -107,7 +117,7 @@ export default function HealthWorkspace() {
           {error}
           {health
             ? " Displaying the last available status."
-            : " Check that the API is running."}
+            : " Check your GitHub connection and try again."}
         </div>
       )}
       {health ? (
@@ -123,10 +133,10 @@ export default function HealthWorkspace() {
               </h2>
               <p>
                 {health.details.demo
-                  ? "Live infrastructure is not connected. Reviews use simulated agents in this environment."
+                  ? "This demo runs entirely with the dashboard. Real reviews run on GitHub Actions after connecting your account."
                   : offline
                     ? `${offline} agent${offline === 1 ? " is" : "s are"} offline. Reviews may wait until they reconnect.`
-                    : "Services are checked on every refresh. Worker heartbeats expire after 15 seconds."}
+                    : "No persistent workers or databases are required. Review jobs start on GitHub Actions when a pull request changes."}
               </p>
             </div>
             <Status
@@ -139,11 +149,16 @@ export default function HealthWorkspace() {
             <section className="panel">
               <div className="section-heading">
                 <h2>Core services</h2>
-                <span className="count-badge">3</span>
+                <span className="count-badge">
+                  {Object.keys(health.details.dependencies).length}
+                </span>
               </div>
-              {Object.entries(dependencies).map(
-                ([key, [name, description]]) => {
-                  const dependency = health.details.dependencies[key];
+              {Object.entries(health.details.dependencies).map(
+                ([key, dependency]) => {
+                  const [name, description] = dependencies[key] || [
+                    key,
+                    "External service",
+                  ];
                   return (
                     <div className="health-row" key={key}>
                       <div>
@@ -175,17 +190,25 @@ export default function HealthWorkspace() {
             <section className="panel">
               <div className="section-heading">
                 <h2>Review agents</h2>
-                <span className="count-badge">6</span>
+                <span className="count-badge">
+                  {Object.keys(health.details.workers).length}
+                </span>
               </div>
-              {Object.entries(workers).map(([key, [name, description]]) => (
-                <div className="health-row" key={key}>
-                  <div>
-                    <strong>{name}</strong>
-                    <p>{description}</p>
+              {Object.entries(health.details.workers).map(([key, state]) => {
+                const [name, description] = workers[key] || [
+                  key,
+                  "Runs on demand",
+                ];
+                return (
+                  <div className="health-row" key={key}>
+                    <div>
+                      <strong>{name}</strong>
+                      <p>{description}</p>
+                    </div>
+                    <Status value={state} />
                   </div>
-                  <Status value={health.details.workers[key] || "offline"} />
-                </div>
-              ))}
+                );
+              })}
             </section>
           </div>
           <div className="health-footer">
@@ -206,9 +229,10 @@ export default function HealthWorkspace() {
       <div className="bottom-note">
         <Icon name="book" size={18} />
         <p>
-          <strong>Review taking longer than expected?</strong> Check for offline
-          agents here. In a full installation, start the missing worker with
-          Docker Compose and its heartbeat will appear automatically.
+          <strong>Review taking longer than expected?</strong> Open the
+          repository?s Actions tab to check queued jobs, scanner logs, and
+          required workflow approvals. Fork pull requests may need a
+          maintainer?s approval before they run.
         </p>
       </div>
     </main>

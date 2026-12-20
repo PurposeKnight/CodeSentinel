@@ -1,10 +1,6 @@
 # CodeSentinel dashboard
 
-Next.js application for onboarding, review history, manual review creation, agent findings, repository policies, and service diagnostics.
-
-For the complete demo setup, use the [root README](../README.md). From the repository root, `npm run demo` starts the frontend and a disposable FastAPI demo backend.
-
-## Frontend commands
+A self-contained Next.js application for GitHub-backed PR reviews. The default mode uses native route handlers and GitHub Actions; no separately hosted backend is required.
 
 ```bash
 npm ci
@@ -12,12 +8,11 @@ npm run dev
 npm run lint
 npm run typecheck
 npm run format:check
+npm run test:unit
 npm run build
 npm run test:e2e
 ```
 
-Use `npm.cmd` in Windows PowerShell if the shell blocks npm.ps1.
+Use `npm.cmd` in Windows PowerShell if script execution policy blocks npm.ps1. Demo mode works without environment variables. Local browser tests run a frontend-only production server on port 3100.
 
-`API_URL` is server-only and defaults to `http://127.0.0.1:8000`. Page loaders and the `/api/v1` proxy use it at runtime. Browser code uses relative API paths, so credentials stay on the dashboard origin. No `NEXT_PUBLIC_API_URL` build setting is required.
-
-Browser tests start both demo services, use installed Chrome by default, and write screenshots/traces to `test-results`. Use `PLAYWRIGHT_CHANNEL=chromium` after installing Playwright Chromium to run with the bundled browser.
+For live repositories, configure server-side `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `SESSION_SECRET`, and `SITE_URL`. See the [Vercel deployment guide](../docs/deploy-vercel.md). No API_URL or paid AI key is needed. The legacy API proxy is used only with explicit SENTINEL_MODE=external.

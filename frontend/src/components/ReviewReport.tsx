@@ -118,7 +118,11 @@ export default function ReviewReport({
       } catch (err) {
         if (mounted) setError((err as Error).message);
       } finally {
-        if (mounted) timer = setTimeout(refresh, 2000);
+        if (mounted)
+          timer = setTimeout(
+            refresh,
+            initialReview.engine === "github-actions" ? 15000 : 2000,
+          );
       }
     }
     timer = setTimeout(refresh, 1000);
@@ -126,7 +130,7 @@ export default function ReviewReport({
       mounted = false;
       clearTimeout(timer);
     };
-  }, [initialReview.id, running]);
+  }, [initialReview.id, initialReview.engine, running]);
   const task = review.tasks?.find((item) => item.agent === active);
   const findings = task?.report?.findings || [];
   const filtered = findings.filter(
@@ -192,6 +196,22 @@ export default function ReviewReport({
             This report includes sample AI findings. Demo reports illustrate the
             workflow; they are not evidence about the real pull request.
           </span>
+        </div>
+      )}
+      {review.workflow_url && (
+        <div className="notice">
+          <span>
+            Review jobs and reports live in GitHub Actions. Reports expire after
+            their retention period.
+          </span>
+          <a
+            className="text-link"
+            href={review.workflow_url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open workflow <Icon name="external" size={14} />
+          </a>
         </div>
       )}
       <section
@@ -275,6 +295,9 @@ export default function ReviewReport({
                 {active === "deployment-agent" ? "decision" : "findings"}
               </h2>
               <p>{currentAgent?.description}</p>
+              {typeof task?.report?.method === "string" && (
+                <p>{task.report.method}</p>
+              )}
             </div>
             {task && <Status value={task.status} />}
           </div>
@@ -306,9 +329,9 @@ export default function ReviewReport({
                   "The release gate runs after all analysis agents finish."}
               </p>
               <p className="release-note">
-                The gate checks repository score thresholds. Deployment triggers
-                and rollback are currently simulated; no external pipeline is
-                connected.
+                This is a GitHub Actions release check, not a deployment. Make
+                the workflow a required check in branch protection if it should
+                block merging.
               </p>
             </div>
           ) : (

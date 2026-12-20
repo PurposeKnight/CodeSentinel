@@ -1,113 +1,81 @@
-# Deploy the dashboard on Vercel
+# Deploy without a separate backend
 
-The current deployment layout has two parts: the Next.js dashboard on Vercel and
-the existing FastAPI / worker stack on a server that runs Docker Compose.
-Vercel's Services detection may show both `frontend` and `backend`; importing
-both does not provision PostgreSQL, Redis, RabbitMQ, or the six queue workers.
+## Vercel settings
 
-## 1. Import the frontend
-
-On Vercel's repository import screen, choose **Import single project** beside
-**frontend — Next.js**. This selects the frontend subdirectory automatically.
-
-If entering settings manually:
+Import `PurposeKnight/CodeSentinel` and choose **Import single project** beside **frontend ? Next.js**.
 
 | Setting | Value |
 | --- | --- |
-| Git repository | `PurposeKnight/CodeSentinel` |
 | Root Directory | `frontend` |
-| Framework / Application Preset | Next.js |
-| Install Command | `npm ci` |
-| Build Command | `npm run build` |
-| Output Directory | Leave at the Next.js default |
+| Preset | Next.js |
+| Install command | `npm ci` |
+| Build command | `npm run build` |
+| Output directory | Next.js default |
 
-Do not use the repository-root `npm run demo` launcher as a Vercel build or start
-command. The demo launcher starts two persistent local servers and is for local
-development. Vercel handles the frontend runtime automatically.
+The application works immediately in demo mode with no environment variables. Authentication, repository controls, sample reports, and simulated review progress run in Next.js route handlers. Demo state travels in the browser's HTTP-only cookie, so no process memory or database is required across serverless instances.
 
-The frontend can build before a backend is available, but login and review
-features will show a backend connection error until the next step is complete.
+Do not deploy the `backend` service or configure `API_URL` for the default deployment. Do not use the local `npm run demo` command as Vercel's build/start command.
 
-## 2. Host the API and workers
+## Live GitHub configuration
 
-Use the repository's Docker Compose stack on a Docker-capable server. It contains:
+Create a GitHub OAuth application. For the current production domain, use:
 
-- FastAPI API;
-- planner, security, code review, testing, documentation, and deployment workers;
-- PostgreSQL, Redis, and RabbitMQ.
-
-Copy `.env.example` to `.env` on that server and configure the database/broker
-passwords and integration credentials. Keep `DEMO_MODE=false` for real reviews.
-Expose the API through a public HTTPS hostname, for example
-`https://api.your-domain.example`. A reverse proxy should forward its requests to
-the API's port 8000. Keep database and broker ports private.
-
-Start the services with `docker compose up -d --build`. Check
-`https://YOUR-BACKEND-HOST/health/ready`; it must return HTTP 200. Detailed health
-should also show all six workers online before starting a review.
-
-An ordinary frontend deployment does not run these containers. Vercel also offers
-a Daemons beta for continuous container workers and Services for multiple apps;
-using those would require additional deployment configuration and externally
-provisioned databases/brokers. The current repo does not configure that layout.
-
-## 3. Connect the frontend to the backend
-
-In Vercel **Settings → Environment Variables**, set:
-
-```dotenv
-API_URL=https://YOUR-BACKEND-HOST
+```text
+Homepage: https://code-sentinel-one.vercel.app
+Callback: https://code-sentinel-one.vercel.app/api/v1/auth/callback
 ```
 
-This is the backend origin, without `/api` or `/api/v1`. It must be reachable
-from Vercel, not `localhost`, `127.0.0.1`, or the Docker service name `api`.
-It is a server-side variable; `NEXT_PUBLIC_API_URL` is unnecessary. Add it to
-Production and any Preview environment that should use that backend, then redeploy.
-
-The frontend's `/api/v1` proxy forwards requests and authentication cookies. The
-backend does not need a cookie Domain attribute pointing at its own hostname.
-
-## 4. Configure GitHub OAuth on the backend
-
-After Vercel assigns the production dashboard URL, set these **on the backend**:
+Add these server-side Vercel environment variables:
 
 ```dotenv
-APP_ENV=production
-APP_DEBUG=false
-DEMO_MODE=false
-FRONTEND_URL=https://YOUR-DASHBOARD.vercel.app
-SESSION_COOKIE_SECURE=true
-GITHUB_REDIRECT_URI=https://YOUR-DASHBOARD.vercel.app/api/v1/auth/callback
-GITHUB_CLIENT_ID=YOUR-OAUTH-APP-CLIENT-ID
-GITHUB_CLIENT_SECRET=YOUR-OAUTH-APP-CLIENT-SECRET
-GITHUB_TOKEN=YOUR-WORKER-SERVICE-TOKEN
-GITHUB_WEBHOOK_SECRET=YOUR-RANDOM-WEBHOOK-SECRET
-OPENAI_API_KEY=YOUR-AI-API-KEY
-OPENAI_MODEL=YOUR-PROVIDER-MODEL
+GITHUB_CLIENT_ID=your-oauth-client-id
+GITHUB_CLIENT_SECRET=your-oauth-client-secret
+SESSION_SECRET=at-least-32-random-characters
+SITE_URL=https://code-sentinel-one.vercel.app
 ```
 
-Register the exact same callback URL in the GitHub OAuth application. Restart the
-backend services after changing their environment. GitHub webhooks use the
-dashboard origin and pass through the API proxy. Use a stable production domain;
-changing Preview domains need their own callback and backend configuration.
+Generate the session secret with:
 
-Keep GitHub, AI, database, and broker secrets on the backend. The dashboard only
-needs `API_URL`.
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
 
-## 5. Verify the deployed application
+Redeploy. No API server, database, message queue, GitHub webhook endpoint, or paid AI key is needed. The native mode ignores a leftover `API_URL` unless you explicitly select `SENTINEL_MODE=external`.
 
-1. Open `https://YOUR-DASHBOARD.vercel.app/api/v1/config`. It should return backend
-   configuration JSON, not a 502 error.
-2. Sign in with GitHub and confirm the callback returns to the dashboard.
-3. Open System health and confirm services and workers are online.
-4. Connect a repository, save its policy, and start a review of an existing PR.
-5. Check its report and GitHub review notification.
+Keep the production URL stable. Preview deployments should have their own OAuth application/backend-free configuration or stay in demo mode; a preview URL must match the registered OAuth callback if used for sign-in.
 
-Deployment and rollback actions remain simulated in this version. Deploying the
-dashboard to Vercel does not turn those into a real application deployment pipeline.
+## Connect repositories
+
+1. Sign in with GitHub.
+2. Choose Connect on a repository you administer.
+3. Open the setup PR and merge it.
+4. Refresh the repository list. Automatic PR reviews and manual dispatch are now enabled.
+5. Inspect workflow progress in GitHub Actions and reports in the dashboard.
+
+The application creates a setup branch and PR; it does not push policy changes directly to your default branch. Settings and disconnection work the same way. Setup changes take effect after merging their PR. For required enforcement, configure the workflow as a required branch-protection check separately.
+
+OAuth requires `repo`, `workflow`, and `read:user` scopes for private reports, workflow installation, and profile access. Sessions are encrypted, HTTP-only, Secure on HTTPS, scoped to the application, and expire after at most eight hours. Sign out clears the browser session; rotating SESSION_SECRET invalidates existing sessions.
+
+## Reports and notifications
+
+Scanner jobs run on GitHub's ephemeral runners and upload `codesentinel-report` artifacts. The frontend reads them with the signed-in user's GitHub access. Reports expire after 14 days; export JSON if needed. The UI leaves unavailable scores unscored instead of inventing results.
+
+Optional Slack summaries require the repository Actions secret `CODESENTINEL_SLACK_WEBHOOK`. Secret values never go in policy files. Fork workflows may require maintainer approval, and fork restrictions can prevent comment/notification writes. Scanning does not execute PR code, install project dependencies, or pass OAuth/notification secrets to scanner subprocesses.
+
+## Cost boundaries
+
+Standard GitHub-hosted runners in public repositories are free. Private runner usage and artifact storage have plan allowances; larger runners are billed. Vercel has its own plan/usage limits. Review both services' limits before scanning many repositories. No separate backend hosting subscription is required by this architecture.
+
+## Verify
+
+- `/api/v1/config` returns `hosting_mode: "github-actions"`.
+- With no credentials, demo login and all sample interactions work.
+- After configuration, GitHub sign-in returns to the dashboard.
+- A merged setup PR registers the review workflow.
+- Starting a review queues a GitHub run; completed runs show report scores/findings.
 
 ## References
 
-- [Vercel monorepo setup](https://vercel.com/docs/monorepos)
 - [Vercel environment variables](https://vercel.com/docs/environment-variables)
-- [Vercel background worker options](https://vercel.com/docs/background-workers)
+- [GitHub Actions usage and billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+- [GitHub Actions artifacts](https://docs.github.com/en/rest/actions/artifacts)
