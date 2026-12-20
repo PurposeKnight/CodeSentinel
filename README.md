@@ -44,6 +44,10 @@ Open **http://localhost:3000** and choose **Explore the demo workspace**. The de
 
 Demo data is stored in memory and resets when the backend restarts. All demo findings and agent activity are simulated. Demo actions do not create GitHub webhooks, scan repositories, send notifications, or deploy code.
 
+## Deploy on Vercel
+
+Import the **frontend** as a Next.js project with Root Directory `frontend`. The API, workers, and databases require their own deployment. Set Vercel's server-side `API_URL` to the public HTTPS backend origin. See the [step-by-step Vercel deployment guide](docs/deploy-vercel.md) for import settings, backend hosting, and GitHub OAuth configuration.
+
 ## Run the full stack
 
 1. Install Docker with Compose.

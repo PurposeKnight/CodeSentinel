@@ -1,7 +1,10 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-export const API_URL = process.env.API_URL || "http://127.0.0.1:8000";
+export const API_URL = (process.env.API_URL || "http://127.0.0.1:8000").replace(
+  /\/+$/,
+  "",
+);
 export async function serverApi<T>(
   path: string,
   authenticated = true,
