@@ -33,10 +33,10 @@ export default async function GuidePage() {
         {[
           [
             "01",
-            "Sign in with GitHub",
-            "Authorize repository and workflow access. CodeSentinel keeps the OAuth token in an encrypted HTTP-only session cookie, without a session database.",
-            "/api/v1/auth/login",
-            "Connect GitHub",
+            "Start a fresh workspace",
+            "Open the workspace with no account or setup. Try a review with any repository name and pull request number to see how the workflow works.",
+            "/api/v1/auth/demo",
+            "Open workspace",
           ],
           [
             "02",

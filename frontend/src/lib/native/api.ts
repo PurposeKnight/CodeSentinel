@@ -332,11 +332,6 @@ export async function handleNativeApi(
           Number(data.pull_request_number) <= 0
         )
           throw new ApiError(400, "Enter a positive pull request number.");
-        if (!demoRepositories.some((item) => item.full_name === repo))
-          throw new ApiError(
-            400,
-            "Demo reviews use the sample repositories. Sign in with GitHub for real repositories.",
-          );
         const id = addDemoReview(demo, repo, Number(data.pull_request_number));
         const response = json(
           demoReviews(demo).find((item) => item.id === id),
