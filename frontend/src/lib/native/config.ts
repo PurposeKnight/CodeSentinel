@@ -44,16 +44,16 @@ export function mode() {
 export function githubReady() {
   return Boolean(
     process.env.GITHUB_CLIENT_ID &&
-      process.env.GITHUB_CLIENT_ID !== "mock-client-id" &&
-      process.env.GITHUB_CLIENT_SECRET &&
-      (process.env.SESSION_SECRET?.length || 0) >= 32,
+    process.env.GITHUB_CLIENT_ID !== "mock-client-id" &&
+    process.env.GITHUB_CLIENT_SECRET &&
+    (process.env.SESSION_SECRET?.length || 0) >= 32,
   );
 }
 export function googleReady() {
   return Boolean(
     process.env.GOOGLE_CLIENT_ID &&
-      process.env.GOOGLE_CLIENT_SECRET &&
-      (process.env.SESSION_SECRET?.length || 0) >= 32,
+    process.env.GOOGLE_CLIENT_SECRET &&
+    (process.env.SESSION_SECRET?.length || 0) >= 32,
   );
 }
 export function siteOrigin(request?: Request) {

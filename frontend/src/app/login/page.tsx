@@ -95,12 +95,18 @@ export default async function LoginPage({
           )}
           {config ? (
             <>
-              <a className="button button-dark login-button" href="/api/v1/auth/login">
+              <a
+                className="button button-dark login-button"
+                href="/api/v1/auth/login"
+              >
                 <Icon name="code" />
                 Continue with GitHub
                 <Icon name="arrow" size={17} />
               </a>
-              <a className="button button-google login-button" href="/api/v1/auth/google">
+              <a
+                className="button button-google login-button"
+                href="/api/v1/auth/google"
+              >
                 <span className="provider-letter">G</span>
                 Continue with Google
                 <Icon name="arrow" size={17} />
@@ -111,7 +117,9 @@ export default async function LoginPage({
                 </a>
               )}
               <p className="login-fineprint">
-                GitHub connects your repositories and Google provides a simple account sign-in. CodeSentinel only reviews repositories you choose.
+                GitHub connects your repositories and Google provides a simple
+                account sign-in. CodeSentinel only reviews repositories you
+                choose.
               </p>
             </>
           ) : (

@@ -206,7 +206,10 @@ export async function handleNativeApi(
         !/^[A-Za-z0-9_-]{43}$/.test(expected) ||
         !timingSafeEqual(Buffer.from(state), Buffer.from(expected))
       )
-        throw new ApiError(400, "Invalid or expired Google OAuth state. Start sign-in again.");
+        throw new ApiError(
+          400,
+          "Invalid or expired Google OAuth state. Start sign-in again.",
+        );
       if (!query.get("code") || query.get("error"))
         throw new ApiError(400, "Google authorization was not completed.");
       const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
@@ -223,11 +226,17 @@ export async function handleNativeApi(
       });
       const token = await tokenResponse.json();
       if (!tokenResponse.ok || typeof token.access_token !== "string")
-        throw new ApiError(400, "Google did not return an access token. Check the OAuth configuration.");
-      const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
-        headers: { Authorization: `Bearer ${token.access_token}` },
-        signal: AbortSignal.timeout(12000),
-      });
+        throw new ApiError(
+          400,
+          "Google did not return an access token. Check the OAuth configuration.",
+        );
+      const profileResponse = await fetch(
+        "https://openidconnect.googleapis.com/v1/userinfo",
+        {
+          headers: { Authorization: `Bearer ${token.access_token}` },
+          signal: AbortSignal.timeout(12000),
+        },
+      );
       const profile = await profileResponse.json();
       if (!profileResponse.ok || typeof profile.sub !== "string")
         throw new ApiError(400, "Google did not return a valid user profile.");
@@ -236,14 +245,19 @@ export async function handleNativeApi(
         response,
         request,
         "session_token",
-        await sealSession({
-          user: {
-            id: `google:${profile.sub}`,
-            username: profile.name || profile.email?.split("@")[0] || "google-user",
-            avatar_url: typeof profile.picture === "string" ? profile.picture : null,
+        await sealSession(
+          {
+            user: {
+              id: `google:${profile.sub}`,
+              username:
+                profile.name || profile.email?.split("@")[0] || "google-user",
+              avatar_url:
+                typeof profile.picture === "string" ? profile.picture : null,
+            },
+            token: token.access_token,
           },
-          token: token.access_token,
-        }, Number.isInteger(token.expires_in) ? token.expires_in : 28_800),
+          Number.isInteger(token.expires_in) ? token.expires_in : 28_800,
+        ),
       );
       setCookie(response, request, "oauth_state", "", 0);
       return response;
