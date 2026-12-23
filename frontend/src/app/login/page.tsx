@@ -1,20 +1,11 @@
 import Link from "next/link";
 import Icon from "@/components/Icon";
-import { serverApi } from "@/lib/server-api";
-import type { Config } from "@/lib/types";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ expired?: string; error?: string }>;
+  searchParams: Promise<{ expired?: string }>;
 }) {
-  const config = await serverApi<Config>("/config", false).catch(() => null);
-  const { expired, error } = await searchParams;
-  const providerError =
-    error === "github_unconfigured"
-      ? "GitHub sign-in is not configured for this deployment yet."
-      : error === "google_unconfigured"
-        ? "Google sign-in is not configured for this deployment yet."
-        : null;
+  const { expired } = await searchParams;
   return (
     <main className="login-page">
       <div className="login-brand brand">
@@ -91,61 +82,27 @@ export default async function LoginPage({
             starts here.
           </h2>
           <p>
-            Connect your GitHub account to bring your repositories, review
-            history, and release standards together.
+            Explore the review workflow, learn what each check does, and connect
+            a repository whenever you are ready.
           </p>
           {expired && (
             <div role="status" className="notice">
               Your session has expired. Sign in to continue.
             </div>
           )}
-          {providerError && (
-            <div role="alert" className="notice notice-error">
-              <strong>{providerError}</strong>
-              <p>
-                Choose the demo workspace below, or ask the workspace owner to
-                add the OAuth credentials in Vercel.
-              </p>
-            </div>
-          )}
-          {config ? (
-            <>
-              <a
-                className="button button-dark login-button"
-                href="/api/v1/auth/login"
-              >
-                <Icon name="code" />
-                Continue with GitHub
-                <Icon name="arrow" size={17} />
-              </a>
-              <a
-                className="button button-google login-button"
-                href="/api/v1/auth/google"
-              >
-                <span className="provider-letter">G</span>
-                Continue with Google
-                <Icon name="arrow" size={17} />
-              </a>
-              {config.demo_mode && (
-                <a className="demo-login-link" href="/api/v1/auth/demo">
-                  Explore the demo first <Icon name="arrow" size={14} />
-                </a>
-              )}
-              <p className="login-fineprint">
-                GitHub connects your repositories and Google provides a simple
-                account sign-in. CodeSentinel only reviews repositories you
-                choose.
-              </p>
-            </>
-          ) : (
-            <div className="notice notice-error">
-              <strong>Workspace is temporarily unavailable</strong>
-              <p>Refresh this page or check the deployment settings.</p>
-              <Link href="/login" className="text-link">
-                Try again <Icon name="refresh" size={14} />
-              </Link>
-            </div>
-          )}
+          <a
+            className="button button-dark login-button"
+            href="/api/v1/auth/demo"
+          >
+            <Icon name="shield" />
+            Start with a fresh workspace
+            <Icon name="arrow" size={17} />
+          </a>
+          <p className="login-fineprint">
+            No account or setup is needed. You can explore the full product flow
+            with private browser demo data, then connect a repository when you
+            are ready.
+          </p>
           <div className="login-card-footer">
             <Icon name="check" size={16} />
             <span>You choose which repositories to connect.</span>
