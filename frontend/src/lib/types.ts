@@ -9,6 +9,7 @@ export interface Config {
   version: string;
   hosting_mode?: string;
   github_ready?: boolean;
+  google_ready?: boolean;
   setup_required?: boolean;
   callback_url?: string;
 }

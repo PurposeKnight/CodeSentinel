@@ -28,13 +28,33 @@ export class ApiError extends Error {
 export function mode() {
   if (process.env.SENTINEL_MODE === "external") return "external";
   if (process.env.SENTINEL_MODE === "demo") return "demo";
-  const ready = Boolean(
+  const githubReady = Boolean(
     process.env.GITHUB_CLIENT_ID &&
     process.env.GITHUB_CLIENT_ID !== "mock-client-id" &&
     process.env.GITHUB_CLIENT_SECRET &&
     (process.env.SESSION_SECRET?.length || 0) >= 32,
   );
-  return ready ? "github" : "demo";
+  const googleReady = Boolean(
+    process.env.GOOGLE_CLIENT_ID &&
+    process.env.GOOGLE_CLIENT_SECRET &&
+    (process.env.SESSION_SECRET?.length || 0) >= 32,
+  );
+  return githubReady || googleReady ? "github" : "demo";
+}
+export function githubReady() {
+  return Boolean(
+    process.env.GITHUB_CLIENT_ID &&
+      process.env.GITHUB_CLIENT_ID !== "mock-client-id" &&
+      process.env.GITHUB_CLIENT_SECRET &&
+      (process.env.SESSION_SECRET?.length || 0) >= 32,
+  );
+}
+export function googleReady() {
+  return Boolean(
+    process.env.GOOGLE_CLIENT_ID &&
+      process.env.GOOGLE_CLIENT_SECRET &&
+      (process.env.SESSION_SECRET?.length || 0) >= 32,
+  );
 }
 export function siteOrigin(request?: Request) {
   const configured =

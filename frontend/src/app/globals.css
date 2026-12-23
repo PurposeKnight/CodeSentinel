@@ -1230,6 +1230,14 @@ tbody tr:hover {
   font-size: 10px;
   letter-spacing: 1px;
 }
+.login-tour-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #678b57;
+  font-size: 12px;
+  margin-top: 22px;
+}
 .login-card {
   padding: 38px 36px;
   border-radius: 15px;
@@ -1273,6 +1281,34 @@ tbody tr:hover {
 }
 .login-button > svg:first-child {
   margin-right: 3px;
+}
+.button-google {
+  background: #fff;
+  color: #33433a;
+  border: 1px solid #dfe8dc;
+  margin-top: 10px;
+}
+.button-google:hover {
+  background: #f5f8f2;
+}
+.provider-letter {
+  width: 19px;
+  height: 19px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #d9e4d5;
+  border-radius: 50%;
+  color: #4285f4;
+  font-weight: 700;
+  font-size: 13px;
+}
+.demo-login-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  color: #78916e;
+  font-size: 12px;
 }
 .login-card > .login-fineprint {
   font-size: 11px;

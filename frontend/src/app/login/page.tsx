@@ -70,6 +70,9 @@ export default async function LoginPage({
             <Icon name="arrow" size={15} />
             <span className="mono">03 IMPROVE</span>
           </div>
+          <Link className="login-tour-link" href="/guide">
+            See exactly how a review works <Icon name="arrow" size={15} />
+          </Link>
         </section>
         <section className="login-card">
           <span className="large-mark">
@@ -92,26 +95,23 @@ export default async function LoginPage({
           )}
           {config ? (
             <>
-              <a
-                className="button button-dark login-button"
-                href={
-                  config.demo_mode ? "/api/v1/auth/demo" : "/api/v1/auth/login"
-                }
-              >
+              <a className="button button-dark login-button" href="/api/v1/auth/login">
                 <Icon name="code" />
-                {config.demo_mode
-                  ? "Explore the demo workspace"
-                  : config.local_login
-                    ? "Continue with local account"
-                    : "Continue with GitHub"}
+                Continue with GitHub
                 <Icon name="arrow" size={17} />
               </a>
+              <a className="button button-google login-button" href="/api/v1/auth/google">
+                <span className="provider-letter">G</span>
+                Continue with Google
+                <Icon name="arrow" size={17} />
+              </a>
+              {config.demo_mode && (
+                <a className="demo-login-link" href="/api/v1/auth/demo">
+                  Explore the demo first <Icon name="arrow" size={14} />
+                </a>
+              )}
               <p className="login-fineprint">
-                {config.demo_mode
-                  ? "No account or API keys needed. Sample reports and simulated reviews only; no repositories are modified. Runs on Vercel without a backend server."
-                  : config.local_login
-                    ? "Local development login is enabled. Configure GitHub OAuth before using this with your team."
-                    : "GitHub authorization lets CodeSentinel list your repositories and register pull request webhooks."}
+                GitHub connects your repositories and Google provides a simple account sign-in. CodeSentinel only reviews repositories you choose.
               </p>
             </>
           ) : (

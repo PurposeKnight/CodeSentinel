@@ -3,6 +3,8 @@ import {
   ApiError,
   VERSION,
   defaultPolicy,
+  githubReady,
+  googleReady,
   mode,
   siteOrigin,
   validatePolicy,
@@ -84,14 +86,16 @@ export async function handleNativeApi(
         local_login: false,
         version: VERSION,
         hosting_mode: "github-actions",
-        github_ready: mode() === "github",
+        github_ready: githubReady(),
+        google_ready: googleReady(),
         callback_url: `${siteOrigin(request)}/api/v1/auth/callback`,
         setup_required: mode() === "demo",
       });
     if (path === "/auth/demo" && method === "GET")
       return newDemoResponse(request);
     if (path === "/auth/login" && method === "GET") {
-      if (mode() !== "github") return newDemoResponse(request);
+      if (!githubReady())
+        throw new ApiError(503, "GitHub sign-in is not configured.");
       const state = randomBytes(32).toString("base64url");
       const params = new URLSearchParams({
         client_id: process.env.GITHUB_CLIENT_ID!,
@@ -105,9 +109,27 @@ export async function handleNativeApi(
       setCookie(response, request, "oauth_state", state, 600);
       return response;
     }
+    if (path === "/auth/google" && method === "GET") {
+      if (!googleReady())
+        throw new ApiError(503, "Google sign-in is not configured.");
+      const state = randomBytes(32).toString("base64url");
+      const params = new URLSearchParams({
+        client_id: process.env.GOOGLE_CLIENT_ID!,
+        redirect_uri: `${siteOrigin(request)}/api/v1/auth/google/callback`,
+        response_type: "code",
+        scope: "openid email profile",
+        access_type: "offline",
+        state,
+      });
+      const response = redirect(
+        `https://accounts.google.com/o/oauth2/v2/auth?${params}`,
+      );
+      setCookie(response, request, "oauth_state", state, 600);
+      return response;
+    }
     if (path === "/auth/callback" && method === "GET") {
       const query = new URL(request.url).searchParams;
-      if (mode() !== "github")
+      if (!githubReady())
         throw new ApiError(
           503,
           "Configure GitHub OAuth to sign in. Use the demo to explore without an account.",
@@ -169,6 +191,59 @@ export async function handleNativeApi(
           },
           Number.isInteger(token.expires_in) ? token.expires_in : 28_800,
         ),
+      );
+      setCookie(response, request, "oauth_state", "", 0);
+      return response;
+    }
+    if (path === "/auth/google/callback" && method === "GET") {
+      const query = new URL(request.url).searchParams;
+      const state = query.get("state") || "";
+      const expected = cookie(request, "oauth_state");
+      if (!googleReady())
+        throw new ApiError(503, "Google sign-in is not configured.");
+      if (
+        !/^[A-Za-z0-9_-]{43}$/.test(state) ||
+        !/^[A-Za-z0-9_-]{43}$/.test(expected) ||
+        !timingSafeEqual(Buffer.from(state), Buffer.from(expected))
+      )
+        throw new ApiError(400, "Invalid or expired Google OAuth state. Start sign-in again.");
+      if (!query.get("code") || query.get("error"))
+        throw new ApiError(400, "Google authorization was not completed.");
+      const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: process.env.GOOGLE_CLIENT_ID!,
+          client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+          code: query.get("code")!,
+          grant_type: "authorization_code",
+          redirect_uri: `${siteOrigin(request)}/api/v1/auth/google/callback`,
+        }),
+        signal: AbortSignal.timeout(12000),
+      });
+      const token = await tokenResponse.json();
+      if (!tokenResponse.ok || typeof token.access_token !== "string")
+        throw new ApiError(400, "Google did not return an access token. Check the OAuth configuration.");
+      const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+        headers: { Authorization: `Bearer ${token.access_token}` },
+        signal: AbortSignal.timeout(12000),
+      });
+      const profile = await profileResponse.json();
+      if (!profileResponse.ok || typeof profile.sub !== "string")
+        throw new ApiError(400, "Google did not return a valid user profile.");
+      const response = redirect(`${siteOrigin(request)}/`);
+      setCookie(
+        response,
+        request,
+        "session_token",
+        await sealSession({
+          user: {
+            id: `google:${profile.sub}`,
+            username: profile.name || profile.email?.split("@")[0] || "google-user",
+            avatar_url: typeof profile.picture === "string" ? profile.picture : null,
+          },
+          token: token.access_token,
+        }, Number.isInteger(token.expires_in) ? token.expires_in : 28_800),
       );
       setCookie(response, request, "oauth_state", "", 0);
       return response;

@@ -8,11 +8,12 @@ export default async function GuidePage() {
     <main className="main-wrapper">
       <header className="page-header">
         <div>
-          <div className="eyebrow">YOUR REPOSITORY. YOUR REVIEW STANDARDS.</div>
-          <h1>PR reviews, without a backend server.</h1>
+          <div className="eyebrow">A CLEARER WAY TO SHIP</div>
+          <h1>How CodeSentinel works.</h1>
           <p>
-            The dashboard runs on Vercel. GitHub Actions runs the scanners and
-            stores your reports.
+            CodeSentinel checks each pull request for security risks, code
+            quality issues, missing tests, and documentation gaps before you
+            merge. It gives your team one report and a clear release decision.
           </p>
         </div>
         <Link href="/repositories" className="button button-primary">
@@ -23,10 +24,9 @@ export default async function GuidePage() {
       <div className="notice">
         <Icon name="shield" size={19} />
         <span>
-          <strong>No hosting stack to maintain.</strong> You do not need
-          FastAPI, Docker, PostgreSQL, Redis, RabbitMQ, or a separate API
-          address for this deployment. The demo works immediately; real
-          repositories need one-time GitHub sign-in configuration.
+          <strong>New here?</strong> Start by signing in, choose a repository,
+          and merge the one-time setup pull request. After that, every new or
+          updated pull request is reviewed automatically by GitHub Actions.
         </span>
       </div>
       <section className="guide-grid">

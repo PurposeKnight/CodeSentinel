@@ -144,18 +144,6 @@ export default function AppShell({
             </a>
           </div>
         </header>
-        {config?.demo_mode && (
-          <div className="demo-banner">
-            <span>
-              <strong>Demo workspace</strong> · Sample reports and simulated
-              reviews. Demo data is stored in your browser; sign out to reset
-              it.
-            </span>
-            <Link href="/guide">
-              Connect the real thing <Icon name="arrow" size={14} />
-            </Link>
-          </div>
-        )}
         <div id="main-content">{children}</div>
         <footer className="app-footer">
           <span>

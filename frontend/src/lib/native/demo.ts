@@ -24,7 +24,7 @@ export const demoRepositories = [
   },
 ];
 export interface DemoState {
-  version: 1;
+  version: 2;
   started: number;
   linked: string[];
   policies: Record<string, NativePolicy>;
@@ -38,9 +38,9 @@ export interface DemoState {
 }
 export function newDemo(): DemoState {
   return {
-    version: 1,
+    version: 2,
     started: Date.now(),
-    linked: demoRepositories.slice(0, 2).map((repo) => repo.full_name),
+    linked: [],
     policies: {},
     reviews: [],
   };
@@ -53,7 +53,7 @@ export function readDemo(request: Request): DemoState | null {
       Buffer.from(value.slice(5), "base64url").toString("utf8"),
     );
     if (
-      data.version !== 1 ||
+      data.version !== 2 ||
       !Number.isFinite(data.started) ||
       Date.now() - data.started > 28_800_000 ||
       !Array.isArray(data.linked) ||
@@ -216,29 +216,9 @@ function report(
   };
 }
 export function demoReviews(state: DemoState): Review[] {
-  return [
-    ...state.reviews.map((item) =>
-      report(item.id, item.repository, item.pr, item.started, item.policy),
-    ),
-    report(
-      "demo-passed",
-      "PurposeKnight/CodeSentinel",
-      24,
-      state.started - 3_600_000,
-      defaultPolicy,
-      false,
-      true,
-    ),
-    report(
-      "demo-blocked",
-      "pallets/flask",
-      25,
-      state.started - 14_400_000,
-      defaultPolicy,
-      true,
-      true,
-    ),
-  ];
+  return state.reviews.map((item) =>
+    report(item.id, item.repository, item.pr, item.started, item.policy),
+  );
 }
 export function addDemoReview(
   state: DemoState,
