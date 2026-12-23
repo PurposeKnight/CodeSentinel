@@ -6,29 +6,28 @@ test("the landing page explains the product and opens the workspace", async ({
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: /Good code/ })).toBeVisible();
   await page.screenshot({ path: "test-results/login.png", fullPage: true });
-  await page.getByRole("link", { name: "Explore the demo workspace" }).click();
+  await page
+    .getByRole("link", { name: "Start with a fresh workspace" })
+    .click();
   await expect(
     page.getByRole("heading", { name: /Welcome back/ }),
   ).toBeVisible();
-  await expect(
-    page.getByText("PurposeKnight/CodeSentinel", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Your first review starts here")).toBeVisible();
   await page.screenshot({ path: "test-results/overview.png", fullPage: true });
   await page.getByRole("link", { name: "Reviews", exact: true }).click();
   await page
     .getByRole("button", { name: "Needs attention", exact: true })
     .click();
-  await expect(page.getByRole("table")).toContainText("pallets/flask");
-  await expect(page.getByRole("table")).not.toContainText(
-    "PurposeKnight/CodeSentinel",
-  );
+  await expect(page.getByText("Your first review starts here")).toBeVisible();
 });
 
 test("policies, manual reviews, report exports and logout work", async ({
   page,
 }) => {
   await page.goto("/login");
-  await page.getByRole("link", { name: "Explore the demo workspace" }).click();
+  await page
+    .getByRole("link", { name: "Start with a fresh workspace" })
+    .click();
   await page.getByRole("link", { name: "Repositories", exact: true }).click();
   await page
     .getByRole("button", { name: "Settings for PurposeKnight/CodeSentinel" })
@@ -68,7 +67,9 @@ test("mobile navigation, repository controls and diagnostics are usable", async 
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/login");
-  await page.getByRole("link", { name: "Explore the demo workspace" }).click();
+  await page
+    .getByRole("link", { name: "Start with a fresh workspace" })
+    .click();
   await expect(
     page.getByRole("heading", { name: /Welcome back/ }),
   ).toBeVisible();
