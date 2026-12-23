@@ -25,11 +25,20 @@ Homepage: https://code-sentinel-one.vercel.app
 Callback: https://code-sentinel-one.vercel.app/api/v1/auth/callback
 ```
 
+If you want Google sign-in as well, create a Google OAuth web application and
+register this callback:
+
+```text
+https://code-sentinel-one.vercel.app/api/v1/auth/google/callback
+```
+
 Add these server-side Vercel environment variables:
 
 ```dotenv
 GITHUB_CLIENT_ID=your-oauth-client-id
 GITHUB_CLIENT_SECRET=your-oauth-client-secret
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
 SESSION_SECRET=at-least-32-random-characters
 SITE_URL=https://code-sentinel-one.vercel.app
 ```

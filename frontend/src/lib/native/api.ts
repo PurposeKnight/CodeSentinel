@@ -95,7 +95,9 @@ export async function handleNativeApi(
       return newDemoResponse(request);
     if (path === "/auth/login" && method === "GET") {
       if (!githubReady())
-        throw new ApiError(503, "GitHub sign-in is not configured.");
+        return redirect(
+          `${siteOrigin(request)}/login?error=github_unconfigured`,
+        );
       const state = randomBytes(32).toString("base64url");
       const params = new URLSearchParams({
         client_id: process.env.GITHUB_CLIENT_ID!,
@@ -111,7 +113,9 @@ export async function handleNativeApi(
     }
     if (path === "/auth/google" && method === "GET") {
       if (!googleReady())
-        throw new ApiError(503, "Google sign-in is not configured.");
+        return redirect(
+          `${siteOrigin(request)}/login?error=google_unconfigured`,
+        );
       const state = randomBytes(32).toString("base64url");
       const params = new URLSearchParams({
         client_id: process.env.GOOGLE_CLIENT_ID!,

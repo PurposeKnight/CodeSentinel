@@ -5,10 +5,16 @@ import type { Config } from "@/lib/types";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ expired?: string }>;
+  searchParams: Promise<{ expired?: string; error?: string }>;
 }) {
   const config = await serverApi<Config>("/config", false).catch(() => null);
-  const { expired } = await searchParams;
+  const { expired, error } = await searchParams;
+  const providerError =
+    error === "github_unconfigured"
+      ? "GitHub sign-in is not configured for this deployment yet."
+      : error === "google_unconfigured"
+        ? "Google sign-in is not configured for this deployment yet."
+        : null;
   return (
     <main className="login-page">
       <div className="login-brand brand">
@@ -91,6 +97,15 @@ export default async function LoginPage({
           {expired && (
             <div role="status" className="notice">
               Your session has expired. Sign in to continue.
+            </div>
+          )}
+          {providerError && (
+            <div role="alert" className="notice notice-error">
+              <strong>{providerError}</strong>
+              <p>
+                Choose the demo workspace below, or ask the workspace owner to
+                add the OAuth credentials in Vercel.
+              </p>
             </div>
           )}
           {config ? (
